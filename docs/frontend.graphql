@@ -1,0 +1,79 @@
+# Public list query. The same pagination fields are available on developers,
+# publishers, and serviceUsers.
+query Games($page: Int = 1, $limit: Int = 20) {
+  games(page: $page, limit: $limit) {
+    total
+    page
+    limit
+    totalPages
+    hasNextPage
+    hasPreviousPage
+    data {
+      id
+      title
+      releaseDate
+      description
+      developer {
+        id
+        name
+      }
+      publisher {
+        id
+        name
+      }
+      genres {
+        isPrimary
+        genre {
+          id
+          name
+        }
+      }
+    }
+  }
+}
+
+query GameDetails($id: ID!) {
+  game(id: $id) {
+    id
+    title
+    releaseDate
+    description
+    developer {
+      id
+      name
+    }
+    publisher {
+      id
+      name
+    }
+    platforms {
+      releaseDate
+      platform {
+        id
+        name
+      }
+    }
+  }
+}
+
+mutation Signup($input: SignupInput!) {
+  signup(input: $input) {
+    token
+    user {
+      id
+      email
+      role
+    }
+  }
+}
+
+mutation CreateGame($input: CreateGameInput!) {
+  createGame(input: $input) {
+    id
+    title
+    releaseDate
+  }
+}
+
+# Variables for CreateGame must use numeric strings for related IDs:
+# {"input":{"title":"Example","developerID":"1","publisherID":"2"}}

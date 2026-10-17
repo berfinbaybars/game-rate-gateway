@@ -1,0 +1,233 @@
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+type Query {
+  me: User
+  game(id: ID!): Game
+  games(page: Int = 1, limit: Int = 20): GamePage!
+  developer(id: ID!): Developer
+  developers(page: Int = 1, limit: Int = 20): DeveloperPage!
+  publisher(id: ID!): Publisher
+  publishers(page: Int = 1, limit: Int = 20): PublisherPage!
+  serviceUser(id: ID!): ServiceUser
+  serviceUsers(page: Int = 1, limit: Int = 20): ServiceUserPage!
+  gameLanguages(gameID: ID!): [GameLanguage!]!
+}
+
+type Mutation {
+  signup(input: SignupInput!): AuthPayload!
+  login(input: LoginInput!): AuthPayload!
+  createGame(input: CreateGameInput!): Game!
+  updateGame(id: ID!, input: UpdateGameInput!): Game!
+  deleteGame(id: ID!): Game!
+  createDeveloper(input: CreateDeveloperInput!): Developer!
+  updateDeveloper(id: ID!, input: UpdateDeveloperInput!): Developer!
+  deleteDeveloper(id: ID!): Developer!
+  createPublisher(input: CreatePublisherInput!): Publisher!
+  updatePublisher(id: ID!, input: UpdatePublisherInput!): Publisher!
+  deletePublisher(id: ID!): Publisher!
+  createServiceUser(input: CreateServiceUserInput!): ServiceUser!
+  updateServiceUser(id: ID!, input: UpdateServiceUserInput!): ServiceUser!
+  updateServiceUserPassword(id: ID!, input: UpdateServiceUserPasswordInput!): ServiceUser!
+  deleteServiceUser(id: ID!): ServiceUser!
+}
+
+type AuthPayload {
+  token: String!
+  user: User!
+}
+
+type User {
+  id: ID!
+  email: String!
+  role: Role!
+}
+
+type Game {
+  id: ID!
+  title: String!
+  releaseDate: String
+  description: String
+  developerID: ID
+  publisherID: ID
+  developer: GameCompanyRef
+  publisher: GameCompanyRef
+  genres: [GameGenreRef!]!
+  platforms: [GamePlatformRef!]!
+  averageRating: Float
+  createdAt: String
+  updatedAt: String
+}
+
+type GamePage {
+  total: Int!
+  page: Int!
+  limit: Int!
+  totalPages: Int!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  data: [Game!]!
+}
+
+type Developer {
+  id: ID!
+  name: String!
+  foundedYear: Int
+  bio: String
+  createdAt: String
+  updatedAt: String
+}
+
+type DeveloperPage {
+  total: Int!
+  page: Int!
+  limit: Int!
+  totalPages: Int!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  data: [Developer!]!
+}
+
+type Publisher {
+  id: ID!
+  name: String!
+  foundedYear: Int
+  bio: String
+  createdAt: String
+  updatedAt: String
+}
+
+type PublisherPage {
+  total: Int!
+  page: Int!
+  limit: Int!
+  totalPages: Int!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  data: [Publisher!]!
+}
+
+type ServiceUser {
+  id: ID!
+  username: String!
+  email: String!
+  bio: String
+  avatarURL: String
+  createdAt: String
+  updatedAt: String
+}
+
+type ServiceUserPage {
+  total: Int!
+  page: Int!
+  limit: Int!
+  totalPages: Int!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  data: [ServiceUser!]!
+}
+
+type GameCompanyRef {
+  id: ID!
+  name: String!
+}
+
+type GameGenreRef {
+  id: ID!
+  isPrimary: Boolean!
+  genre: NamedRef!
+}
+
+type GamePlatformRef {
+  id: ID!
+  releaseDate: String
+  platform: NamedRef!
+}
+
+type NamedRef {
+  id: ID!
+  name: String!
+}
+
+type GameLanguage {
+  id: ID!
+  gameID: ID!
+  language: String!
+  title: String!
+}
+
+input SignupInput {
+  email: String!
+  password: String!
+}
+
+input LoginInput {
+  email: String!
+  password: String!
+}
+
+input CreateGameInput {
+  title: String!
+  releaseDate: String
+  description: String
+  developerID: ID
+  publisherID: ID
+}
+
+input UpdateGameInput {
+  title: String
+  releaseDate: String
+  description: String
+  developerID: ID
+  publisherID: ID
+}
+
+input CreateDeveloperInput {
+  name: String!
+  foundedYear: Int
+  bio: String
+}
+
+input UpdateDeveloperInput {
+  name: String
+  foundedYear: Int
+  bio: String
+}
+
+input CreatePublisherInput {
+  name: String!
+  foundedYear: Int
+  bio: String
+}
+
+input UpdatePublisherInput {
+  name: String
+  foundedYear: Int
+  bio: String
+}
+
+input CreateServiceUserInput {
+  username: String!
+  email: String!
+  password: String!
+  bio: String
+  avatarURL: String
+}
+
+input UpdateServiceUserInput {
+  username: String
+  bio: String
+  avatarURL: String
+}
+
+input UpdateServiceUserPasswordInput {
+  currentPassword: String!
+  newPassword: String!
+}
+
+enum Role {
+  USER
+  ADMIN
+}

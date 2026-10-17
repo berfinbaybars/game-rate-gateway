@@ -1,0 +1,104 @@
+schema:
+  - graph/schema.graphqls
+
+exec:
+  filename: graph/generated/generated.go
+  package: generated
+
+model:
+  filename: graph/model/models_gen.go
+  package: model
+
+resolver:
+  layout: follow-schema
+  dir: graph
+  package: graph
+  filename_template: "{name}.resolvers.go"
+
+autobind: []
+
+models:
+  ID:
+    model:
+      - github.com/99designs/gqlgen/graphql.ID
+  AuthPayload:
+    model:
+      - game-rate-gateway/graph/model.AuthPayload
+  User:
+    model:
+      - game-rate-gateway/graph/model.User
+  Game:
+    model:
+      - game-rate-gateway/graph/model.Game
+  GamePage:
+    model:
+      - game-rate-gateway/graph/model.GamePage
+  Developer:
+    model:
+      - game-rate-gateway/graph/model.Developer
+  DeveloperPage:
+    model:
+      - game-rate-gateway/graph/model.DeveloperPage
+  Publisher:
+    model:
+      - game-rate-gateway/graph/model.Publisher
+  PublisherPage:
+    model:
+      - game-rate-gateway/graph/model.PublisherPage
+  ServiceUser:
+    model:
+      - game-rate-gateway/graph/model.ServiceUser
+  ServiceUserPage:
+    model:
+      - game-rate-gateway/graph/model.ServiceUserPage
+  GameCompanyRef:
+    model:
+      - game-rate-gateway/graph/model.GameCompanyRef
+  GameGenreRef:
+    model:
+      - game-rate-gateway/graph/model.GameGenreRef
+  GamePlatformRef:
+    model:
+      - game-rate-gateway/graph/model.GamePlatformRef
+  NamedRef:
+    model:
+      - game-rate-gateway/graph/model.NamedRef
+  GameLanguage:
+    model:
+      - game-rate-gateway/graph/model.GameLanguage
+  SignupInput:
+    model:
+      - game-rate-gateway/graph/model.SignupInput
+  LoginInput:
+    model:
+      - game-rate-gateway/graph/model.LoginInput
+  CreateGameInput:
+    model:
+      - game-rate-gateway/graph/model.CreateGameInput
+  UpdateGameInput:
+    model:
+      - game-rate-gateway/graph/model.UpdateGameInput
+  CreateDeveloperInput:
+    model:
+      - game-rate-gateway/graph/model.CreateDeveloperInput
+  UpdateDeveloperInput:
+    model:
+      - game-rate-gateway/graph/model.UpdateDeveloperInput
+  CreatePublisherInput:
+    model:
+      - game-rate-gateway/graph/model.CreatePublisherInput
+  UpdatePublisherInput:
+    model:
+      - game-rate-gateway/graph/model.UpdatePublisherInput
+  CreateServiceUserInput:
+    model:
+      - game-rate-gateway/graph/model.CreateServiceUserInput
+  UpdateServiceUserInput:
+    model:
+      - game-rate-gateway/graph/model.UpdateServiceUserInput
+  UpdateServiceUserPasswordInput:
+    model:
+      - game-rate-gateway/graph/model.UpdateServiceUserPasswordInput
+  Role:
+    model:
+      - game-rate-gateway/graph/model.Role
