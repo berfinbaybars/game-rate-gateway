@@ -220,3 +220,58 @@ func numericID(value *string, field string) (*int64, error) {
 func isNotFound(err error) bool {
 	return services.IsStatusCode(err, http.StatusNotFound)
 }
+
+func genreFromNest(value nest.Genre) *model.Genre {
+	return &model.Genre{ID: value.ID.String(), Name: value.Name, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt, Description: value.Description}
+}
+
+func genrePageFromNest(page nest.GenrePage) *model.GenrePage {
+	genres := make([]*model.Genre, 0, len(page.Data))
+	for _, genre := range page.Data {
+		genres = append(genres, genreFromNest(genre))
+	}
+	pageInfo := pageInfo(page.Total, page.Page, page.Limit)
+	return &model.GenrePage{Total: page.Total, Page: page.Page, Limit: page.Limit, TotalPages: pageInfo.totalPages, HasNextPage: pageInfo.hasNext, HasPreviousPage: pageInfo.hasPrevious, Data: genres}
+}
+
+func platformFromNest(value nest.Platform) *model.Platform {
+	return &model.Platform{ID: value.ID.String(), Name: value.Name, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt, Manufacturer: value.Manufacturer, ReleaseYear: value.ReleaseYear, PlatformType: value.PlatformType}
+}
+
+func platformPageFromNest(page nest.PlatformPage) *model.PlatformPage {
+	platforms := make([]*model.Platform, 0, len(page.Data))
+	for _, platform := range page.Data {
+		platforms = append(platforms, platformFromNest(platform))
+	}
+	pageInfo := pageInfo(page.Total, page.Page, page.Limit)
+	return &model.PlatformPage{Total: page.Total, Page: page.Page, Limit: page.Limit, TotalPages: pageInfo.totalPages, HasNextPage: pageInfo.hasNext, HasPreviousPage: pageInfo.hasPrevious, Data: platforms}
+}
+
+// Pointers to slices preserve explicit [] when JSON is encoded with omitempty.
+func assignmentsToNest(genres []*model.GameGenreAssignmentInput, platforms []*model.GamePlatformAssignmentInput) (*[]nest.GameGenreAssignmentInput, *[]nest.GamePlatformAssignmentInput, error) {
+	var gs *[]nest.GameGenreAssignmentInput
+	var ps *[]nest.GamePlatformAssignmentInput
+	if genres != nil {
+		values := make([]nest.GameGenreAssignmentInput, 0, len(genres))
+		for _, g := range genres {
+			id, err := numericID(&g.GenreID, "genreID")
+			if err != nil {
+				return nil, nil, err
+			}
+			values = append(values, nest.GameGenreAssignmentInput{GenreID: *id, IsPrimary: g.IsPrimary})
+		}
+		gs = &values
+	}
+	if platforms != nil {
+		values := make([]nest.GamePlatformAssignmentInput, 0, len(platforms))
+		for _, p := range platforms {
+			id, err := numericID(&p.PlatformID, "platformID")
+			if err != nil {
+				return nil, nil, err
+			}
+			values = append(values, nest.GamePlatformAssignmentInput{PlatformID: *id, ReleaseDate: p.ReleaseDate})
+		}
+		ps = &values
+	}
+	return gs, ps, nil
+}

@@ -4,6 +4,12 @@ schema {
 }
 
 type Query {
+ platform(id: ID!): Platform
+ platforms(page: Int = 1, limit: Int = 20): PlatformPage!
+ platformGames(id: ID!, page: Int = 1, limit: Int = 20): GamePage!
+ genre(id: ID!): Genre
+ genres(page: Int = 1, limit: Int = 20): GenrePage!
+ genreGames(id: ID!, page: Int = 1, limit: Int = 20): GamePage!
   me: User
   game(id: ID!): Game
   games(page: Int = 1, limit: Int = 20): GamePage!
@@ -17,6 +23,12 @@ type Query {
 }
 
 type Mutation {
+ createPlatform(input: CreatePlatformInput!): Platform!
+ updatePlatform(id: ID!, input: UpdatePlatformInput!): Platform!
+ deletePlatform(id: ID!): Platform!
+ createGenre(input: CreateGenreInput!): Genre!
+ updateGenre(id: ID!, input: UpdateGenreInput!): Genre!
+ deleteGenre(id: ID!): Genre!
   signup(input: SignupInput!): AuthPayload!
   login(input: LoginInput!): AuthPayload!
   createGame(input: CreateGameInput!): Game!
@@ -169,6 +181,8 @@ input LoginInput {
 }
 
 input CreateGameInput {
+ genres: [GameGenreAssignmentInput!]
+ platforms: [GamePlatformAssignmentInput!]
   title: String!
   releaseDate: String
   description: String
@@ -177,6 +191,8 @@ input CreateGameInput {
 }
 
 input UpdateGameInput {
+ genres: [GameGenreAssignmentInput!]
+ platforms: [GamePlatformAssignmentInput!]
   title: String
   releaseDate: String
   description: String
@@ -230,4 +246,75 @@ input UpdateServiceUserPasswordInput {
 enum Role {
   USER
   ADMIN
+}
+
+type Genre {
+ id: ID!
+ name: String!
+ description: String
+ createdAt: String
+ updatedAt: String
+}
+
+type GenrePage {
+  total: Int!
+  page: Int!
+  limit: Int!
+  totalPages: Int!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  data: [Genre!]!
+}
+
+input CreateGenreInput {
+ name: String!
+ description: String
+}
+
+input UpdateGenreInput {
+ name: String
+ description: String
+}
+
+type Platform {
+ id: ID!
+ name: String!
+ manufacturer: String
+ releaseYear: Int
+ platformType: String
+ createdAt: String
+ updatedAt: String
+}
+
+type PlatformPage {
+  total: Int!
+  page: Int!
+  limit: Int!
+  totalPages: Int!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  data: [Platform!]!
+}
+
+input CreatePlatformInput {
+ name: String!
+ manufacturer: String
+ releaseYear: Int
+ platformType: String
+}
+
+input UpdatePlatformInput {
+ name: String
+ manufacturer: String
+ releaseYear: Int
+ platformType: String
+}
+
+input GameGenreAssignmentInput {
+ genreID: ID!
+ isPrimary: Boolean = false
+}
+input GamePlatformAssignmentInput {
+ platformID: ID!
+ releaseDate: String
 }

@@ -1,5 +1,7 @@
 package model
 
+import "github.com/99designs/gqlgen/graphql"
+
 type AuthPayload struct {
 	Token string `json:"token"`
 	User  *User  `json:"user"`
@@ -135,19 +137,23 @@ type LoginInput struct {
 }
 
 type CreateGameInput struct {
-	Title       string  `json:"title"`
-	ReleaseDate *string `json:"releaseDate,omitempty"`
-	Description *string `json:"description,omitempty"`
-	DeveloperID *string `json:"developerID,omitempty"`
-	PublisherID *string `json:"publisherID,omitempty"`
+	Genres      []*GameGenreAssignmentInput    `json:"genres,omitempty"`
+	Platforms   []*GamePlatformAssignmentInput `json:"platforms,omitempty"`
+	Title       string                         `json:"title"`
+	ReleaseDate *string                        `json:"releaseDate,omitempty"`
+	Description *string                        `json:"description,omitempty"`
+	DeveloperID *string                        `json:"developerID,omitempty"`
+	PublisherID *string                        `json:"publisherID,omitempty"`
 }
 
 type UpdateGameInput struct {
-	Title       *string `json:"title,omitempty"`
-	ReleaseDate *string `json:"releaseDate,omitempty"`
-	Description *string `json:"description,omitempty"`
-	DeveloperID *string `json:"developerID,omitempty"`
-	PublisherID *string `json:"publisherID,omitempty"`
+	Genres      []*GameGenreAssignmentInput    `json:"genres,omitempty"`
+	Platforms   []*GamePlatformAssignmentInput `json:"platforms,omitempty"`
+	Title       *string                        `json:"title,omitempty"`
+	ReleaseDate *string                        `json:"releaseDate,omitempty"`
+	Description *string                        `json:"description,omitempty"`
+	DeveloperID *string                        `json:"developerID,omitempty"`
+	PublisherID *string                        `json:"publisherID,omitempty"`
 }
 
 type CreateDeveloperInput struct {
@@ -199,3 +205,74 @@ const (
 	RoleUser  Role = "USER"
 	RoleAdmin Role = "ADMIN"
 )
+
+type Genre struct {
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	Description *string `json:"description,omitempty"`
+	CreatedAt   *string `json:"createdAt,omitempty"`
+	UpdatedAt   *string `json:"updatedAt,omitempty"`
+}
+
+type GenrePage struct {
+	Total           int      `json:"total"`
+	Page            int      `json:"page"`
+	Limit           int      `json:"limit"`
+	TotalPages      int      `json:"totalPages"`
+	HasNextPage     bool     `json:"hasNextPage"`
+	HasPreviousPage bool     `json:"hasPreviousPage"`
+	Data            []*Genre `json:"data"`
+}
+
+type CreateGenreInput struct {
+	Name        string  `json:"name,omitempty"`
+	Description *string `json:"description,omitempty"`
+}
+
+type UpdateGenreInput struct {
+	Name        graphql.Omittable[*string] `json:"name,omitempty"`
+	Description graphql.Omittable[*string] `json:"description,omitempty"`
+}
+
+type Platform struct {
+	ID           string  `json:"id"`
+	Name         string  `json:"name"`
+	Manufacturer *string `json:"manufacturer,omitempty"`
+	ReleaseYear  *int    `json:"releaseYear,omitempty"`
+	PlatformType *string `json:"platformType,omitempty"`
+	CreatedAt    *string `json:"createdAt,omitempty"`
+	UpdatedAt    *string `json:"updatedAt,omitempty"`
+}
+
+type PlatformPage struct {
+	Total           int         `json:"total"`
+	Page            int         `json:"page"`
+	Limit           int         `json:"limit"`
+	TotalPages      int         `json:"totalPages"`
+	HasNextPage     bool        `json:"hasNextPage"`
+	HasPreviousPage bool        `json:"hasPreviousPage"`
+	Data            []*Platform `json:"data"`
+}
+
+type CreatePlatformInput struct {
+	Name         string  `json:"name,omitempty"`
+	Manufacturer *string `json:"manufacturer,omitempty"`
+	ReleaseYear  *int    `json:"releaseYear,omitempty"`
+	PlatformType *string `json:"platformType,omitempty"`
+}
+
+type UpdatePlatformInput struct {
+	Name         graphql.Omittable[*string] `json:"name,omitempty"`
+	Manufacturer graphql.Omittable[*string] `json:"manufacturer,omitempty"`
+	ReleaseYear  graphql.Omittable[*int]    `json:"releaseYear,omitempty"`
+	PlatformType graphql.Omittable[*string] `json:"platformType,omitempty"`
+}
+
+type GameGenreAssignmentInput struct {
+	GenreID   string `json:"genreID"`
+	IsPrimary *bool  `json:"isPrimary,omitempty"`
+}
+type GamePlatformAssignmentInput struct {
+	PlatformID  string  `json:"platformID"`
+	ReleaseDate *string `json:"releaseDate,omitempty"`
+}

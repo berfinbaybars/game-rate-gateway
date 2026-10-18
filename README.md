@@ -124,6 +124,33 @@ The current auth store is process-local and is suitable only for development. Re
 
 ## Known Service Issues
 
-- `PublishersModule` exists in `game-service`, but it is not included in `AppModule.imports`, so `/publishers` returns 404 until the service registers that module.
+- Publishers, genres, and platforms are registered by the backend.
 - `CreateUserDto` accepts `avatarUrl` while Prisma stores `avatar_url`. The gateway works around this by creating the user first and then applying the avatar through the update endpoint.
 - The `game-language-service` repository was not present beside these projects, so its configured `/games/{id}/languages` contract could not be verified locally.
+
+## Genres and platforms
+
+Queries: `genre(id:)`, `genres(page:, limit:)`, `platform(id:)`,
+`platforms(page:, limit:)`, `genreGames(id:, page:, limit:)`, and
+`platformGames(id:, page:, limit:)`. Page results include totals and page navigation.
+
+Authenticated mutations: `createGenre`, `updateGenre`, `deleteGenre`,
+`createPlatform`, `updatePlatform`, and `deletePlatform`. Update inputs distinguish
+omitted nullable metadata (preserve) from explicit `null` (clear). The backend
+validates field lengths, positive reference IDs, unique names, and release years.
+
+Game create/update inputs accept `genres: [{genreID: "1", isPrimary: true}]`
+and `platforms: [{platformID: "2", releaseDate: "2026-10-01"}]`.
+Omitted arrays preserve assignments; empty arrays clear them; supplied arrays
+replace them atomically. GraphQL `null` arrays behave like omission. At most one
+genre may be primary. Deleting a genre/platform removes its assignments and
+preserves games. Existing game relation response fields remain compatible.
+
+The REST client calls the corresponding `/genres` and `/platforms` CRUD routes
+and `/:id/games` routes, forwarding the backend secret and authenticated identity.
+Apply the backend's tracked primary-genre migration before deployment.
+
+Run `go test ./...` for the gateway checks, including GraphQL HTTP requests against
+a mocked backend. `go run github.com/99designs/gqlgen generate` regenerates the
+schema execution code; resolver implementations are maintained manually with
+`preserve_resolver: true`.

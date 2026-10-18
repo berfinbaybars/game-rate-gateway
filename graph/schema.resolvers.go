@@ -52,7 +52,12 @@ func (r *mutationResolver) CreateGame(ctx context.Context, input model.CreateGam
 	if err != nil {
 		return nil, err
 	}
+	genres, platforms, err := assignmentsToNest(input.Genres, input.Platforms)
+	if err != nil {
+		return nil, err
+	}
 	game, err := r.nest.CreateGame(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, nest.CreateGameInput{
+		Genres: genres, Platforms: platforms,
 		Title:       input.Title,
 		ReleaseDate: input.ReleaseDate,
 		Description: input.Description,
@@ -79,7 +84,12 @@ func (r *mutationResolver) UpdateGame(ctx context.Context, id string, input mode
 	if err != nil {
 		return nil, err
 	}
+	genres, platforms, err := assignmentsToNest(input.Genres, input.Platforms)
+	if err != nil {
+		return nil, err
+	}
 	game, err := r.nest.UpdateGame(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id, nest.UpdateGameInput{
+		Genres: genres, Platforms: platforms,
 		Title:       input.Title,
 		ReleaseDate: input.ReleaseDate,
 		Description: input.Description,
@@ -373,3 +383,171 @@ type (
 	mutationResolver struct{ *Resolver }
 	queryResolver    struct{ *Resolver }
 )
+
+func (r *queryResolver) Genre(ctx context.Context, id string) (*model.Genre, error) {
+	genre, err := r.nest.GenreByID(ctx, id)
+	if isNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return genreFromNest(genre), nil
+}
+
+func (r *queryResolver) Genres(ctx context.Context, page *int, limit *int) (*model.GenrePage, error) {
+	pageValue, limitValue := valueOr(page, 1), valueOr(limit, 20)
+	if err := validatePagination(pageValue, limitValue); err != nil {
+		return nil, err
+	}
+	genres, err := r.nest.Genres(ctx, pageValue, limitValue)
+	if err != nil {
+		return nil, err
+	}
+	return genrePageFromNest(genres), nil
+}
+
+func (r *mutationResolver) CreateGenre(ctx context.Context, input model.CreateGenreInput) (*model.Genre, error) {
+	viewer, err := requireViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	payload := map[string]any{"name": input.Name, "description": input.Description}
+
+	value, err := r.nest.CreateGenre(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, payload)
+	if err != nil {
+		return nil, err
+	}
+	return genreFromNest(value), nil
+}
+
+func (r *mutationResolver) UpdateGenre(ctx context.Context, id string, input model.UpdateGenreInput) (*model.Genre, error) {
+	viewer, err := requireViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	payload := map[string]any{}
+	if input.Name.IsSet() {
+		payload["name"] = input.Name.Value()
+	}
+	if input.Description.IsSet() {
+		payload["description"] = input.Description.Value()
+	}
+
+	value, err := r.nest.UpdateGenre(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id, payload)
+	if err != nil {
+		return nil, err
+	}
+	return genreFromNest(value), nil
+}
+
+func (r *mutationResolver) DeleteGenre(ctx context.Context, id string) (*model.Genre, error) {
+	viewer, err := requireViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	genre, err := r.nest.DeleteGenre(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id)
+	if err != nil {
+		return nil, err
+	}
+	return genreFromNest(genre), nil
+}
+
+func (r *queryResolver) GenreGames(ctx context.Context, id string, page *int, limit *int) (*model.GamePage, error) {
+	pageValue, limitValue := valueOr(page, 1), valueOr(limit, 20)
+	if err := validatePagination(pageValue, limitValue); err != nil {
+		return nil, err
+	}
+	games, err := r.nest.GenreGames(ctx, id, pageValue, limitValue)
+	if err != nil {
+		return nil, err
+	}
+	return gamePageFromNest(games), nil
+}
+
+func (r *queryResolver) Platform(ctx context.Context, id string) (*model.Platform, error) {
+	platform, err := r.nest.PlatformByID(ctx, id)
+	if isNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return platformFromNest(platform), nil
+}
+
+func (r *queryResolver) Platforms(ctx context.Context, page *int, limit *int) (*model.PlatformPage, error) {
+	pageValue, limitValue := valueOr(page, 1), valueOr(limit, 20)
+	if err := validatePagination(pageValue, limitValue); err != nil {
+		return nil, err
+	}
+	platforms, err := r.nest.Platforms(ctx, pageValue, limitValue)
+	if err != nil {
+		return nil, err
+	}
+	return platformPageFromNest(platforms), nil
+}
+
+func (r *mutationResolver) CreatePlatform(ctx context.Context, input model.CreatePlatformInput) (*model.Platform, error) {
+	viewer, err := requireViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	payload := map[string]any{"name": input.Name, "manufacturer": input.Manufacturer, "release_year": input.ReleaseYear, "platform_type": input.PlatformType}
+
+	value, err := r.nest.CreatePlatform(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, payload)
+	if err != nil {
+		return nil, err
+	}
+	return platformFromNest(value), nil
+}
+
+func (r *mutationResolver) UpdatePlatform(ctx context.Context, id string, input model.UpdatePlatformInput) (*model.Platform, error) {
+	viewer, err := requireViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	payload := map[string]any{}
+	if input.Name.IsSet() {
+		payload["name"] = input.Name.Value()
+	}
+	if input.Manufacturer.IsSet() {
+		payload["manufacturer"] = input.Manufacturer.Value()
+	}
+	if input.ReleaseYear.IsSet() {
+		payload["release_year"] = input.ReleaseYear.Value()
+	}
+	if input.PlatformType.IsSet() {
+		payload["platform_type"] = input.PlatformType.Value()
+	}
+
+	value, err := r.nest.UpdatePlatform(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id, payload)
+	if err != nil {
+		return nil, err
+	}
+	return platformFromNest(value), nil
+}
+
+func (r *mutationResolver) DeletePlatform(ctx context.Context, id string) (*model.Platform, error) {
+	viewer, err := requireViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	platform, err := r.nest.DeletePlatform(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id)
+	if err != nil {
+		return nil, err
+	}
+	return platformFromNest(platform), nil
+}
+
+func (r *queryResolver) PlatformGames(ctx context.Context, id string, page *int, limit *int) (*model.GamePage, error) {
+	pageValue, limitValue := valueOr(page, 1), valueOr(limit, 20)
+	if err := validatePagination(pageValue, limitValue); err != nil {
+		return nil, err
+	}
+	games, err := r.nest.PlatformGames(ctx, id, pageValue, limitValue)
+	if err != nil {
+		return nil, err
+	}
+	return gamePageFromNest(games), nil
+}

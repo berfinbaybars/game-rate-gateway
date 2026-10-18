@@ -147,19 +147,23 @@ type GameLanguage struct {
 }
 
 type CreateGameInput struct {
-	Title       string  `json:"title"`
-	ReleaseDate *string `json:"release_date,omitempty"`
-	Description *string `json:"description,omitempty"`
-	DeveloperID *int64  `json:"developer_id,omitempty"`
-	PublisherID *int64  `json:"publisher_id,omitempty"`
+	Genres      *[]GameGenreAssignmentInput    `json:"genres,omitempty"`
+	Platforms   *[]GamePlatformAssignmentInput `json:"platforms,omitempty"`
+	Title       string                         `json:"title"`
+	ReleaseDate *string                        `json:"release_date,omitempty"`
+	Description *string                        `json:"description,omitempty"`
+	DeveloperID *int64                         `json:"developer_id,omitempty"`
+	PublisherID *int64                         `json:"publisher_id,omitempty"`
 }
 
 type UpdateGameInput struct {
-	Title       *string `json:"title,omitempty"`
-	ReleaseDate *string `json:"release_date,omitempty"`
-	Description *string `json:"description,omitempty"`
-	DeveloperID *int64  `json:"developer_id,omitempty"`
-	PublisherID *int64  `json:"publisher_id,omitempty"`
+	Genres      *[]GameGenreAssignmentInput    `json:"genres,omitempty"`
+	Platforms   *[]GamePlatformAssignmentInput `json:"platforms,omitempty"`
+	Title       *string                        `json:"title,omitempty"`
+	ReleaseDate *string                        `json:"release_date,omitempty"`
+	Description *string                        `json:"description,omitempty"`
+	DeveloperID *int64                         `json:"developer_id,omitempty"`
+	PublisherID *int64                         `json:"publisher_id,omitempty"`
 }
 
 type CreateDeveloperInput struct {
@@ -356,4 +360,109 @@ func toServiceIdentity(identity Identity) *services.Identity {
 		UserID: identity.UserID,
 		Role:   identity.Role,
 	}
+}
+
+type Genre struct {
+	ID          JSONID  `json:"id"`
+	Name        string  `json:"name"`
+	Description *string `json:"description"`
+	CreatedAt   *string `json:"created_at"`
+	UpdatedAt   *string `json:"updated_at"`
+}
+
+type GenrePage = page[Genre]
+
+func (c *Client) GenreByID(ctx context.Context, id string) (Genre, error) {
+	var genre Genre
+	err := c.gameService.Do(ctx, "GET", "/genres/"+url.PathEscape(id), nil, nil, &genre)
+	return genre, err
+}
+
+func (c *Client) Genres(ctx context.Context, pageValue, limit int) (GenrePage, error) {
+	path := fmt.Sprintf("/genres?page=%d&limit=%d", pageValue, limit)
+	var genres GenrePage
+	err := c.gameService.Do(ctx, "GET", path, nil, nil, &genres)
+	return genres, err
+}
+
+func (c *Client) CreateGenre(ctx context.Context, identity Identity, input map[string]any) (Genre, error) {
+	var genre Genre
+	err := c.gameService.Do(ctx, "POST", "/genres", toServiceIdentity(identity), input, &genre)
+	return genre, err
+}
+
+func (c *Client) UpdateGenre(ctx context.Context, identity Identity, id string, input map[string]any) (Genre, error) {
+	var genre Genre
+	err := c.gameService.Do(ctx, "POST", "/genres/"+url.PathEscape(id), toServiceIdentity(identity), input, &genre)
+	return genre, err
+}
+
+func (c *Client) DeleteGenre(ctx context.Context, identity Identity, id string) (Genre, error) {
+	var genre Genre
+	err := c.gameService.Do(ctx, "DELETE", "/genres/"+url.PathEscape(id), toServiceIdentity(identity), nil, &genre)
+	return genre, err
+}
+
+func (c *Client) GenreGames(ctx context.Context, id string, page, limit int) (GamePage, error) {
+	var games GamePage
+	err := c.gameService.Do(ctx, "GET", fmt.Sprintf("/genres/%s/games?page=%d&limit=%d", url.PathEscape(id), page, limit), nil, nil, &games)
+	return games, err
+}
+
+type Platform struct {
+	ID           JSONID  `json:"id"`
+	Name         string  `json:"name"`
+	Manufacturer *string `json:"manufacturer"`
+	ReleaseYear  *int    `json:"release_year"`
+	PlatformType *string `json:"platform_type"`
+	CreatedAt    *string `json:"created_at"`
+	UpdatedAt    *string `json:"updated_at"`
+}
+
+type PlatformPage = page[Platform]
+
+func (c *Client) PlatformByID(ctx context.Context, id string) (Platform, error) {
+	var platform Platform
+	err := c.gameService.Do(ctx, "GET", "/platforms/"+url.PathEscape(id), nil, nil, &platform)
+	return platform, err
+}
+
+func (c *Client) Platforms(ctx context.Context, pageValue, limit int) (PlatformPage, error) {
+	path := fmt.Sprintf("/platforms?page=%d&limit=%d", pageValue, limit)
+	var platforms PlatformPage
+	err := c.gameService.Do(ctx, "GET", path, nil, nil, &platforms)
+	return platforms, err
+}
+
+func (c *Client) CreatePlatform(ctx context.Context, identity Identity, input map[string]any) (Platform, error) {
+	var platform Platform
+	err := c.gameService.Do(ctx, "POST", "/platforms", toServiceIdentity(identity), input, &platform)
+	return platform, err
+}
+
+func (c *Client) UpdatePlatform(ctx context.Context, identity Identity, id string, input map[string]any) (Platform, error) {
+	var platform Platform
+	err := c.gameService.Do(ctx, "POST", "/platforms/"+url.PathEscape(id), toServiceIdentity(identity), input, &platform)
+	return platform, err
+}
+
+func (c *Client) DeletePlatform(ctx context.Context, identity Identity, id string) (Platform, error) {
+	var platform Platform
+	err := c.gameService.Do(ctx, "DELETE", "/platforms/"+url.PathEscape(id), toServiceIdentity(identity), nil, &platform)
+	return platform, err
+}
+
+func (c *Client) PlatformGames(ctx context.Context, id string, page, limit int) (GamePage, error) {
+	var games GamePage
+	err := c.gameService.Do(ctx, "GET", fmt.Sprintf("/platforms/%s/games?page=%d&limit=%d", url.PathEscape(id), page, limit), nil, nil, &games)
+	return games, err
+}
+
+type GameGenreAssignmentInput struct {
+	GenreID   int64 `json:"genre_id"`
+	IsPrimary *bool `json:"is_primary,omitempty"`
+}
+type GamePlatformAssignmentInput struct {
+	PlatformID  int64   `json:"platform_id"`
+	ReleaseDate *string `json:"release_date,omitempty"`
 }

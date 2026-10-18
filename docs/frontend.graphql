@@ -77,3 +77,27 @@ mutation CreateGame($input: CreateGameInput!) {
 
 # Variables for CreateGame must use numeric strings for related IDs:
 # {"input":{"title":"Example","developerID":"1","publisherID":"2"}}
+
+# Browse genre/platform catalogs and their games.
+query BrowseCategories {
+  genres { total data { id name description } }
+  platforms { total data { id name manufacturer releaseYear platformType } }
+  genreGames(id: "1", page: 1, limit: 20) { total data { id title } }
+  platformGames(id: "2", page: 1, limit: 20) { total data { id title } }
+}
+
+# Requires an authenticated viewer. Replace IDs with catalog IDs.
+mutation AssignGameCategories {
+  updateGame(id: "10", input: {
+    genres: [{ genreID: "1", isPrimary: true }]
+    platforms: [{ platformID: "2", releaseDate: "2026-10-01" }]
+  }) {
+    id
+    genres { isPrimary genre { id name } }
+    platforms { releaseDate platform { id name } }
+  }
+}
+
+mutation ClearGameCategories {
+  updateGame(id: "10", input: { genres: [], platforms: [] }) { id }
+}

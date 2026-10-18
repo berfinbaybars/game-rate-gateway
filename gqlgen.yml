@@ -11,6 +11,7 @@ model:
 
 resolver:
   layout: follow-schema
+  preserve_resolver: true
   dir: graph
   package: graph
   filename_template: "{name}.resolvers.go"
@@ -102,3 +103,33 @@ models:
   Role:
     model:
       - game-rate-gateway/graph/model.Role
+  CreateGenreInput:
+    model:
+      - game-rate-gateway/graph/model.CreateGenreInput
+  UpdateGenreInput:
+    model:
+      - game-rate-gateway/graph/model.UpdateGenreInput
+  Genre:
+    model:
+      - game-rate-gateway/graph/model.Genre
+  GenrePage:
+    model:
+      - game-rate-gateway/graph/model.GenrePage
+  CreatePlatformInput:
+    model:
+      - game-rate-gateway/graph/model.CreatePlatformInput
+  UpdatePlatformInput:
+    model:
+      - game-rate-gateway/graph/model.UpdatePlatformInput
+  Platform:
+    model:
+      - game-rate-gateway/graph/model.Platform
+  PlatformPage:
+    model:
+      - game-rate-gateway/graph/model.PlatformPage
+  GameGenreAssignmentInput:
+    model:
+      - game-rate-gateway/graph/model.GameGenreAssignmentInput
+  GamePlatformAssignmentInput:
+    model:
+      - game-rate-gateway/graph/model.GamePlatformAssignmentInput
