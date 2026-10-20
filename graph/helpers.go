@@ -69,6 +69,7 @@ func gameFromNest(game nest.Game) *model.Game {
 		Genres:        genres,
 		Platforms:     platforms,
 		AverageRating: game.AverageRating,
+		ReviewCount:   game.ReviewCount,
 		CreatedAt:     game.CreatedAt,
 		UpdatedAt:     game.UpdatedAt,
 	}
@@ -274,4 +275,22 @@ func assignmentsToNest(genres []*model.GameGenreAssignmentInput, platforms []*mo
 		ps = &values
 	}
 	return gs, ps, nil
+}
+
+func validateRating(rating int) error {
+	if rating < 1 || rating > 10 {
+		return badUserInput("rating must be an integer from 1 to 10")
+	}
+	return nil
+}
+func reviewFromNest(review nest.Review) *model.Review {
+	return &model.Review{ID: review.ID.String(), GameID: review.GameID.String(), UserID: review.UserID.String(), Rating: review.Rating, Content: review.Content, VoteScore: review.VoteScore, Author: &model.ReviewAuthor{ID: review.Author.ID.String(), Username: review.Author.Username, AvatarURL: review.Author.AvatarURL}, CreatedAt: review.CreatedAt, UpdatedAt: review.UpdatedAt}
+}
+func reviewPageFromNest(page nest.ReviewPage) *model.ReviewPage {
+	data := make([]*model.Review, 0, len(page.Data))
+	for _, review := range page.Data {
+		data = append(data, reviewFromNest(review))
+	}
+	info := pageInfo(page.Total, page.Page, page.Limit)
+	return &model.ReviewPage{Total: page.Total, Page: page.Page, Limit: page.Limit, TotalPages: info.totalPages, HasNextPage: info.hasNext, HasPreviousPage: info.hasPrevious, Data: data}
 }

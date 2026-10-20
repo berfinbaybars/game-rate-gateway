@@ -45,18 +45,31 @@ type JWTConfig struct {
 	TTL    time.Duration
 }
 
-type Service struct {
-	cfg   JWTConfig
-	mu    sync.RWMutex
-	users map[string]User
-	next  int
+// Backend supplies persistent service-user identities in production.
+type Backend interface {
+	CreateAuthUser(context.Context, string, string) (User, error)
+	AuthenticateUser(context.Context, string, string) (User, error)
+	AuthUserByID(context.Context, string) (User, bool)
 }
 
-func NewService(cfg JWTConfig) *Service {
+type Service struct {
+	backend Backend
+	cfg     JWTConfig
+	mu      sync.RWMutex
+	users   map[string]User
+	next    int
+}
+
+func NewService(cfg JWTConfig, backends ...Backend) *Service {
+	var backend Backend
+	if len(backends) > 0 {
+		backend = backends[0]
+	}
 	return &Service{
-		cfg:   cfg,
-		users: make(map[string]User),
-		next:  1,
+		backend: backend,
+		cfg:     cfg,
+		users:   make(map[string]User),
+		next:    1,
 	}
 }
 
@@ -66,6 +79,15 @@ func (s *Service) Signup(ctx context.Context, email, password string) (User, str
 	email = normalizeEmail(email)
 	if email == "" || len(password) < 8 {
 		return User{}, "", ErrInvalidSignup
+	}
+
+	if s.backend != nil {
+		user, err := s.backend.CreateAuthUser(ctx, email, password)
+		if err != nil {
+			return User{}, "", err
+		}
+		token, err := s.issueToken(user)
+		return user, token, err
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
@@ -96,6 +118,14 @@ func (s *Service) Signup(ctx context.Context, email, password string) (User, str
 func (s *Service) Login(ctx context.Context, email, password string) (User, string, error) {
 	_ = ctx
 
+	if s.backend != nil {
+		user, err := s.backend.AuthenticateUser(ctx, normalizeEmail(email), password)
+		if err != nil {
+			return User{}, "", err
+		}
+		token, err := s.issueToken(user)
+		return user, token, err
+	}
 	s.mu.RLock()
 	user, ok := s.users[normalizeEmail(email)]
 	s.mu.RUnlock()
@@ -130,6 +160,9 @@ func (s *Service) ValidateToken(tokenString string) (*Claims, error) {
 }
 
 func (s *Service) UserByID(ctx context.Context, id string) (User, bool) {
+	if s.backend != nil {
+		return s.backend.AuthUserByID(ctx, id)
+	}
 	_ = ctx
 
 	s.mu.RLock()

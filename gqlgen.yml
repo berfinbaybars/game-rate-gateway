@@ -133,3 +133,7 @@ models:
   GamePlatformAssignmentInput:
     model:
       - game-rate-gateway/graph/model.GamePlatformAssignmentInput
+
+  UpdateReviewInput:
+    model:
+      - game-rate-gateway/graph/model.UpdateReviewInput

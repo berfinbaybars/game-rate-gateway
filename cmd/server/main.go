@@ -19,12 +19,12 @@ import (
 func main() {
 	cfg := config.Load()
 
-	authService := auth.NewService(cfg.JWT)
 	serviceRegistry := services.NewRegistry(cfg.Services)
 	nestClient, err := nest.NewClient(serviceRegistry)
 	if err != nil {
 		log.Fatal(err)
 	}
+	authService := auth.NewService(cfg.JWT, nestClient)
 	resolver := graph.NewResolver(authService, nestClient)
 
 	srv := handler.NewDefaultServer(generated.NewExecutableSchema(generated.Config{

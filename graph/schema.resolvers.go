@@ -551,3 +551,104 @@ func (r *queryResolver) PlatformGames(ctx context.Context, id string, page *int,
 	}
 	return gamePageFromNest(games), nil
 }
+
+func (r *queryResolver) Review(ctx context.Context, id string) (*model.Review, error) {
+	if _, err := numericID(&id, "id"); err != nil {
+		return nil, err
+	}
+	review, err := r.nest.ReviewByID(ctx, id)
+	if isNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return reviewFromNest(review), nil
+}
+func (r *queryResolver) GameReviews(ctx context.Context, id string, page *int, limit *int) (*model.ReviewPage, error) {
+	if _, err := numericID(&id, "id"); err != nil {
+		return nil, err
+	}
+	p, l := valueOr(page, 1), valueOr(limit, 20)
+	if err := validatePagination(p, l); err != nil {
+		return nil, err
+	}
+	result, err := r.nest.GameReviews(ctx, id, p, l)
+	if err != nil {
+		return nil, err
+	}
+	return reviewPageFromNest(result), nil
+}
+func (r *queryResolver) UserReviews(ctx context.Context, id string, page *int, limit *int) (*model.ReviewPage, error) {
+	if _, err := numericID(&id, "id"); err != nil {
+		return nil, err
+	}
+	p, l := valueOr(page, 1), valueOr(limit, 20)
+	if err := validatePagination(p, l); err != nil {
+		return nil, err
+	}
+	result, err := r.nest.UserReviews(ctx, id, p, l)
+	if err != nil {
+		return nil, err
+	}
+	return reviewPageFromNest(result), nil
+}
+func (r *mutationResolver) CreateReview(ctx context.Context, input model.CreateReviewInput) (*model.Review, error) {
+	viewer, err := requireViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	gameID, err := numericID(&input.GameID, "gameID")
+	if err != nil {
+		return nil, err
+	}
+	if err := validateRating(input.Rating); err != nil {
+		return nil, err
+	}
+	review, err := r.nest.CreateReview(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, map[string]any{"game_id": *gameID, "rating": input.Rating, "content": input.Content})
+	if err != nil {
+		return nil, err
+	}
+	return reviewFromNest(review), nil
+}
+func (r *mutationResolver) UpdateReview(ctx context.Context, id string, input model.UpdateReviewInput) (*model.Review, error) {
+	viewer, err := requireViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := numericID(&id, "id"); err != nil {
+		return nil, err
+	}
+	payload := map[string]any{}
+	if input.Rating.IsSet() {
+		if input.Rating.Value() == nil {
+			return nil, badUserInput("rating cannot be null")
+		}
+		if err := validateRating(*input.Rating.Value()); err != nil {
+			return nil, err
+		}
+		payload["rating"] = *input.Rating.Value()
+	}
+	if input.Content.IsSet() {
+		payload["content"] = input.Content.Value()
+	}
+	review, err := r.nest.UpdateReview(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id, payload)
+	if err != nil {
+		return nil, err
+	}
+	return reviewFromNest(review), nil
+}
+func (r *mutationResolver) DeleteReview(ctx context.Context, id string) (*model.Review, error) {
+	viewer, err := requireViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := numericID(&id, "id"); err != nil {
+		return nil, err
+	}
+	review, err := r.nest.DeleteReview(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id)
+	if err != nil {
+		return nil, err
+	}
+	return reviewFromNest(review), nil
+}

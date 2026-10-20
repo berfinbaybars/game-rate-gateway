@@ -2,8 +2,42 @@
 
 package model
 
+type CreateReviewInput struct {
+	GameID  string  `json:"gameID"`
+	Rating  int     `json:"rating"`
+	Content *string `json:"content,omitempty"`
+}
+
 type Mutation struct {
 }
 
 type Query struct {
+}
+
+type Review struct {
+	ID        string        `json:"id"`
+	GameID    string        `json:"gameID"`
+	UserID    string        `json:"userID"`
+	Rating    int           `json:"rating"`
+	Content   *string       `json:"content,omitempty"`
+	VoteScore int           `json:"voteScore"`
+	Author    *ReviewAuthor `json:"author"`
+	CreatedAt string        `json:"createdAt"`
+	UpdatedAt string        `json:"updatedAt"`
+}
+
+type ReviewAuthor struct {
+	ID        string  `json:"id"`
+	Username  string  `json:"username"`
+	AvatarURL *string `json:"avatarURL,omitempty"`
+}
+
+type ReviewPage struct {
+	Total           int       `json:"total"`
+	Page            int       `json:"page"`
+	Limit           int       `json:"limit"`
+	TotalPages      int       `json:"totalPages"`
+	HasNextPage     bool      `json:"hasNextPage"`
+	HasPreviousPage bool      `json:"hasPreviousPage"`
+	Data            []*Review `json:"data"`
 }

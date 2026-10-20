@@ -69,7 +69,8 @@ type Game struct {
 	Publisher     *CompanyRef       `json:"publisher"`
 	Genres        []GameGenreRef    `json:"genres"`
 	Platforms     []GamePlatformRef `json:"platforms"`
-	AverageRating *float64          `json:"averageRating"`
+	ReviewCount   int               `json:"review_count"`
+	AverageRating *float64          `json:"average_rating"`
 	CreatedAt     *string           `json:"created_at"`
 	UpdatedAt     *string           `json:"updated_at"`
 }

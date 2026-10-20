@@ -23,7 +23,30 @@ func TestCategoryGraphQLRequests(t *testing.T) {
 	cases := []struct {
 		name, query, method, path, body, response, code string
 		authenticated                                   bool
+		status                                          int
 	}{
+		{name: "fractional review rejected", query: `mutation { createReview(input:{gameID:"1",rating:7.5}) { id } }`, code: "GRAPHQL_VALIDATION_FAILED", authenticated: true},
+		{name: "missing review is null", query: `{ review(id:"99") { id } }`, method: "GET", path: "/reviews/99", status: 404, response: `{"message":"Review not found"}`},
+		{name: "review ownership error", query: `mutation { deleteReview(id:"3") { id } }`, method: "DELETE", path: "/reviews/3", status: 403, response: `{"message":"Only the author can change this review"}`, code: "FORBIDDEN", authenticated: true},
+		{name: "duplicate review error", query: `mutation { createReview(input:{gameID:"1",rating:8}) { id } }`, method: "POST", path: "/reviews", status: 409, response: `{"message":"You already reviewed this game"}`, code: "CONFLICT", authenticated: true},
+		{name: "review details", query: `{ review(id:"3") { id gameID userID rating content voteScore author { id username avatarURL } createdAt updatedAt } }`, method: "GET", path: "/reviews/3", response: `{"id":3,"game_id":1,"user_id":42,"rating":10,"content":null,"vote_score":0,"user":{"id":42,"username":"reviewer","avatar_url":null},"created_at":"2026-10-18T00:00:00Z","updated_at":"2026-10-18T00:00:00Z"}`},
+		{name: "game reviews pagination", query: `{ gameReviews(id:"1",page:2,limit:3) { total totalPages hasPreviousPage data { id rating author { username } } } }`, method: "GET", path: "/games/1/reviews?page=2&limit=3", response: `{"total":4,"page":2,"limit":3,"data":[{"id":3,"game_id":1,"user_id":42,"rating":10,"content":null,"vote_score":0,"user":{"id":42,"username":"reviewer","avatar_url":null},"created_at":"2026-10-18T00:00:00Z","updated_at":"2026-10-18T00:00:00Z"}]}`},
+		{name: "user reviews empty", query: `{ userReviews(id:"42") { total data { id } } }`, method: "GET", path: "/users/42/reviews?page=1&limit=20", response: `{"total":0,"page":1,"limit":20,"data":[]}`},
+		{name: "create review", query: `mutation { createReview(input:{gameID:"1",rating:10}) { id rating author { username } } }`, method: "POST", path: "/reviews", body: `{"game_id":1,"rating":10,"content":null}`, response: `{"id":3,"game_id":1,"user_id":42,"rating":10,"content":null,"vote_score":0,"user":{"id":42,"username":"reviewer","avatar_url":null},"created_at":"2026-10-18T00:00:00Z","updated_at":"2026-10-18T00:00:00Z"}`, authenticated: true},
+		{name: "update review content clear", query: `mutation { updateReview(id:"3",input:{content:null}) { id } }`, method: "POST", path: "/reviews/3", body: `{"content":null}`, response: `{"id":3,"game_id":1,"user_id":42,"rating":10,"content":null,"vote_score":0,"user":{"id":42,"username":"reviewer","avatar_url":null},"created_at":"2026-10-18T00:00:00Z","updated_at":"2026-10-18T00:00:00Z"}`, authenticated: true},
+		{name: "update review preserves omitted content", query: `mutation { updateReview(id:"3",input:{rating:1}) { id } }`, method: "POST", path: "/reviews/3", body: `{"rating":1}`, response: `{"id":3,"game_id":1,"user_id":42,"rating":10,"content":null,"vote_score":0,"user":{"id":42,"username":"reviewer","avatar_url":null},"created_at":"2026-10-18T00:00:00Z","updated_at":"2026-10-18T00:00:00Z"}`, authenticated: true},
+		{name: "delete review", query: `mutation { deleteReview(id:"3") { id } }`, method: "DELETE", path: "/reviews/3", response: `{"id":3,"game_id":1,"user_id":42,"rating":10,"content":null,"vote_score":0,"user":{"id":42,"username":"reviewer","avatar_url":null},"created_at":"2026-10-18T00:00:00Z","updated_at":"2026-10-18T00:00:00Z"}`, authenticated: true},
+		{name: "rating summary", query: `{ game(id:"1") { id review_count average_rating } }`, method: "GET", path: "/games/1", response: `{"id":1,"title":"Game","review_count":2,"average_rating":7.5}`},
+		{name: "unrated summary", query: `{ game(id:"1") { id review_count average_rating } }`, method: "GET", path: "/games/1", response: `{"id":1,"title":"Game","review_count":0,"average_rating":null}`},
+		{name: "invalid low rating", query: `mutation { createReview(input:{gameID:"1",rating:0}) { id } }`, code: "BAD_USER_INPUT", authenticated: true},
+		{name: "invalid high rating", query: `mutation { updateReview(id:"3",input:{rating:11}) { id } }`, code: "BAD_USER_INPUT", authenticated: true},
+		{name: "null rating", query: `mutation { updateReview(id:"3",input:{rating:null}) { id } }`, code: "BAD_USER_INPUT", authenticated: true},
+		{name: "bad game ID", query: `mutation { createReview(input:{gameID:"abc",rating:8}) { id } }`, code: "BAD_USER_INPUT", authenticated: true},
+		{name: "bad review ID", query: `{ review(id:"abc") { id } }`, code: "BAD_USER_INPUT", authenticated: false},
+		{name: "bad review pagination", query: `{ gameReviews(id:"1",limit:101) { total } }`, code: "BAD_USER_INPUT", authenticated: false},
+		{name: "review creation unauthenticated", query: `mutation { createReview(input:{gameID:"1",rating:8}) { id } }`, code: "UNAUTHENTICATED", authenticated: false},
+		{name: "review update unauthenticated", query: `mutation { updateReview(id:"3",input:{rating:8}) { id } }`, code: "UNAUTHENTICATED", authenticated: false},
+		{name: "review delete unauthenticated", query: `mutation { deleteReview(id:"3") { id } }`, code: "UNAUTHENTICATED", authenticated: false},
 		{name: "genre pagination", query: `{ genres(page:2,limit:3) { total totalPages hasPreviousPage data { id name description } } }`, method: "GET", path: "/genres?page=2&limit=3", response: `{"total":7,"page":2,"limit":3,"data":[{"id":1,"name":"RPG","description":"Role playing"}]}`},
 		{name: "platform metadata", query: `{ platform(id:"2") { id name manufacturer releaseYear platformType } }`, method: "GET", path: "/platforms/2", response: `{"id":2,"name":"PC","manufacturer":"Various","release_year":1981,"platform_type":"computer"}`},
 		{name: "create genre", query: `mutation { createGenre(input:{name:"RPG",description:"Role playing"}) { id name } }`, method: "POST", path: "/genres", body: `{"name":"RPG","description":"Role playing"}`, response: `{"id":1,"name":"RPG"}`, authenticated: true},
@@ -70,6 +93,9 @@ func TestCategoryGraphQLRequests(t *testing.T) {
 					}
 				}
 				w.Header().Set("Content-Type", "application/json")
+				if tc.status != 0 {
+					w.WriteHeader(tc.status)
+				}
 				_, _ = io.WriteString(w, tc.response)
 			}))
 			defer upstream.Close()
@@ -100,8 +126,12 @@ func TestCategoryGraphQLRequests(t *testing.T) {
 				if !strings.Contains(result.Body.String(), tc.code) {
 					t.Errorf("expected error %s, received %s", tc.code, result.Body.String())
 				}
-				if calls != 0 {
-					t.Errorf("unexpected %d upstream requests", calls)
+				expectedCalls := 0
+				if tc.status != 0 {
+					expectedCalls = 1
+				}
+				if calls != expectedCalls {
+					t.Errorf("upstream requests: got %d, expected %d", calls, expectedCalls)
 				}
 			} else {
 				if result.Code != 200 || strings.Contains(result.Body.String(), `"errors"`) {
@@ -109,6 +139,18 @@ func TestCategoryGraphQLRequests(t *testing.T) {
 				}
 				if calls != 1 {
 					t.Errorf("expected one upstream request, got %d", calls)
+				}
+				if tc.name == "missing review is null" && !strings.Contains(result.Body.String(), `"review":null`) {
+					t.Error(result.Body.String())
+				}
+				if tc.name == "rating summary" && (!strings.Contains(result.Body.String(), `"review_count":2`) || !strings.Contains(result.Body.String(), `"average_rating":7.5`)) {
+					t.Error(result.Body.String())
+				}
+				if tc.name == "unrated summary" && !strings.Contains(result.Body.String(), `"average_rating":null`) {
+					t.Error(result.Body.String())
+				}
+				if tc.name == "review details" && (!strings.Contains(result.Body.String(), `"gameID":"1"`) || !strings.Contains(result.Body.String(), `"username":"reviewer"`)) {
+					t.Error(result.Body.String())
 				}
 				if tc.name == "genre pagination" && !strings.Contains(result.Body.String(), `"totalPages":3`) {
 					t.Error(result.Body.String())

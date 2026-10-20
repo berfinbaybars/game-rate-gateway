@@ -24,7 +24,8 @@ type Game struct {
 	Publisher     *GameCompanyRef    `json:"publisher,omitempty"`
 	Genres        []*GameGenreRef    `json:"genres"`
 	Platforms     []*GamePlatformRef `json:"platforms"`
-	AverageRating *float64           `json:"averageRating,omitempty"`
+	ReviewCount   int                `json:"review_count"`
+	AverageRating *float64           `json:"average_rating,omitempty"`
 	CreatedAt     *string            `json:"createdAt,omitempty"`
 	UpdatedAt     *string            `json:"updatedAt,omitempty"`
 }
@@ -275,4 +276,9 @@ type GameGenreAssignmentInput struct {
 type GamePlatformAssignmentInput struct {
 	PlatformID  string  `json:"platformID"`
 	ReleaseDate *string `json:"releaseDate,omitempty"`
+}
+
+type UpdateReviewInput struct {
+	Rating  graphql.Omittable[*int]    `json:"rating,omitempty"`
+	Content graphql.Omittable[*string] `json:"content,omitempty"`
 }

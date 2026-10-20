@@ -154,3 +154,35 @@ Run `go test ./...` for the gateway checks, including GraphQL HTTP requests agai
 a mocked backend. `go run github.com/99designs/gqlgen generate` regenerates the
 schema execution code; resolver implementations are maintained manually with
 `preserve_resolver: true`.
+
+## Reviews and persistent identity
+
+Production signup/login now use Game Rate Service users and credentials. JWT
+subjects are database user IDs, so authenticated review ownership refers to the
+same users as the review foreign keys. Signup keeps its existing email/password
+input and generates a unique initial username; users can change it through the
+existing profile update operation. Local test instances may still use the auth
+service's in-memory implementation. Existing development accounts created only
+in memory must sign up again against the persistent backend.
+
+Public review queries are `review(id)`, `gameReviews(id, page, limit)`, and
+`userReviews(id, page, limit)`. Authenticated mutations are `createReview(input)`,
+`updateReview(id, input)`, and `deleteReview(id)`. The gateway forwards the verified
+JWT identity to the backend; review inputs never accept an author ID.
+
+```graphql
+mutation {
+  createReview(input: {gameID: "1", rating: 10, content: "Great"}) {
+    id rating author { id username avatarURL }
+  }
+}
+```
+
+Ratings are GraphQL `Int` values from 1–10. Update inputs distinguish omitted
+fields from explicit null: omitting content preserves it, `content: null` clears
+it, and `rating: null` is invalid. Review authors exclude email and credentials.
+`Game.review_count` and `Game.average_rating` expose backend summaries; an unrated
+game has count zero and null average. Averages may be fractional.
+
+The backend's integer-rating migration must be applied before using review
+operations. Run `go test ./...` to verify gateway behavior and authentication.

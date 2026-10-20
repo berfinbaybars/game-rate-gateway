@@ -4,6 +4,9 @@ schema {
 }
 
 type Query {
+  review(id: ID!): Review
+  gameReviews(id: ID!, page: Int = 1, limit: Int = 20): ReviewPage!
+  userReviews(id: ID!, page: Int = 1, limit: Int = 20): ReviewPage!
  platform(id: ID!): Platform
  platforms(page: Int = 1, limit: Int = 20): PlatformPage!
  platformGames(id: ID!, page: Int = 1, limit: Int = 20): GamePage!
@@ -23,6 +26,9 @@ type Query {
 }
 
 type Mutation {
+  createReview(input: CreateReviewInput!): Review!
+  updateReview(id: ID!, input: UpdateReviewInput!): Review!
+  deleteReview(id: ID!): Review!
  createPlatform(input: CreatePlatformInput!): Platform!
  updatePlatform(id: ID!, input: UpdatePlatformInput!): Platform!
  deletePlatform(id: ID!): Platform!
@@ -68,7 +74,8 @@ type Game {
   publisher: GameCompanyRef
   genres: [GameGenreRef!]!
   platforms: [GamePlatformRef!]!
-  averageRating: Float
+  review_count: Int!
+  average_rating: Float
   createdAt: String
   updatedAt: String
 }
@@ -317,4 +324,40 @@ input GameGenreAssignmentInput {
 input GamePlatformAssignmentInput {
  platformID: ID!
  releaseDate: String
+}
+
+# Public author details intentionally exclude email and credentials.
+type ReviewAuthor {
+  id: ID!
+  username: String!
+  avatarURL: String
+}
+type Review {
+  id: ID!
+  gameID: ID!
+  userID: ID!
+  rating: Int!
+  content: String
+  voteScore: Int!
+  author: ReviewAuthor!
+  createdAt: String!
+  updatedAt: String!
+}
+type ReviewPage {
+  total: Int!
+  page: Int!
+  limit: Int!
+  totalPages: Int!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  data: [Review!]!
+}
+input CreateReviewInput {
+  gameID: ID!
+  rating: Int!
+  content: String
+}
+input UpdateReviewInput {
+  rating: Int
+  content: String
 }
