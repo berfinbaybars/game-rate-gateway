@@ -29,3 +29,35 @@ INVALID_LINE
 		t.Fatal("invalid lines must be ignored")
 	}
 }
+
+func TestLoadSecretPolicy(t *testing.T) {
+	for _, key := range []string{"JWT_SECRET", "GAME_SERVICE_SHARED_SECRET", "NEST_SHARED_SECRET", "GAME_LANGUAGE_SERVICE_SHARED_SECRET"} {
+		t.Setenv(key, "")
+	}
+	long := strings.Repeat("s", 32)
+
+	t.Setenv("APP_ENV", "development")
+	cfg, err := Load()
+	if err != nil || cfg.JWT.Secret == "" || !cfg.IsDevelopment() {
+		t.Fatalf("development should fall back to dev secrets: %v %+v", err, cfg.JWT)
+	}
+
+	t.Setenv("APP_ENV", "production")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "JWT_SECRET is not set") {
+		t.Fatalf("expected missing JWT secret error, got %v", err)
+	}
+
+	t.Setenv("JWT_SECRET", "change-me-in-dev")
+	t.Setenv("GAME_SERVICE_SHARED_SECRET", "short")
+	_, err = Load()
+	if err == nil || !strings.Contains(err.Error(), "placeholder") || !strings.Contains(err.Error(), "at least 32") {
+		t.Fatalf("expected placeholder and length errors, got %v", err)
+	}
+
+	t.Setenv("JWT_SECRET", long)
+	t.Setenv("GAME_SERVICE_SHARED_SECRET", long+"x")
+	cfg, err = Load()
+	if err != nil || cfg.IsDevelopment() {
+		t.Fatalf("expected valid production config: %v", err)
+	}
+}

@@ -40,15 +40,15 @@ func (r *mutationResolver) Login(ctx context.Context, input model.LoginInput) (*
 
 // CreateGame is the resolver for the createGame field.
 func (r *mutationResolver) CreateGame(ctx context.Context, input model.CreateGameInput) (*model.Game, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	developerID, err := numericID(input.DeveloperID, "developerID")
+	developerID, err := numericID(input.DeveloperID, "developerId")
 	if err != nil {
 		return nil, err
 	}
-	publisherID, err := numericID(input.PublisherID, "publisherID")
+	publisherID, err := numericID(input.PublisherID, "publisherId")
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func (r *mutationResolver) CreateGame(ctx context.Context, input model.CreateGam
 	if err != nil {
 		return nil, err
 	}
-	game, err := r.nest.CreateGame(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, nest.CreateGameInput{
+	game, err := r.nest.CreateGame(ctx, viewerIdentity(viewer), nest.CreateGameInput{
 		Genres: genres, Platforms: platforms,
 		Title:       input.Title,
 		ReleaseDate: input.ReleaseDate,
@@ -72,30 +72,15 @@ func (r *mutationResolver) CreateGame(ctx context.Context, input model.CreateGam
 
 // UpdateGame is the resolver for the updateGame field.
 func (r *mutationResolver) UpdateGame(ctx context.Context, id string, input model.UpdateGameInput) (*model.Game, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	developerID, err := numericID(input.DeveloperID, "developerID")
+	payload, err := updateGamePayload(input)
 	if err != nil {
 		return nil, err
 	}
-	publisherID, err := numericID(input.PublisherID, "publisherID")
-	if err != nil {
-		return nil, err
-	}
-	genres, platforms, err := assignmentsToNest(input.Genres, input.Platforms)
-	if err != nil {
-		return nil, err
-	}
-	game, err := r.nest.UpdateGame(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id, nest.UpdateGameInput{
-		Genres: genres, Platforms: platforms,
-		Title:       input.Title,
-		ReleaseDate: input.ReleaseDate,
-		Description: input.Description,
-		DeveloperID: developerID,
-		PublisherID: publisherID,
-	})
+	game, err := r.nest.UpdateGame(ctx, viewerIdentity(viewer), id, payload)
 	if err != nil {
 		return nil, err
 	}
@@ -104,11 +89,11 @@ func (r *mutationResolver) UpdateGame(ctx context.Context, id string, input mode
 
 // DeleteGame is the resolver for the deleteGame field.
 func (r *mutationResolver) DeleteGame(ctx context.Context, id string) (*model.Game, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	game, err := r.nest.DeleteGame(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id)
+	game, err := r.nest.DeleteGame(ctx, viewerIdentity(viewer), id)
 	if err != nil {
 		return nil, err
 	}
@@ -117,11 +102,11 @@ func (r *mutationResolver) DeleteGame(ctx context.Context, id string) (*model.Ga
 
 // CreateDeveloper is the resolver for the createDeveloper field.
 func (r *mutationResolver) CreateDeveloper(ctx context.Context, input model.CreateDeveloperInput) (*model.Developer, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	developer, err := r.nest.CreateDeveloper(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, nest.CreateDeveloperInput(input))
+	developer, err := r.nest.CreateDeveloper(ctx, viewerIdentity(viewer), nest.CreateDeveloperInput(input))
 	if err != nil {
 		return nil, err
 	}
@@ -130,11 +115,11 @@ func (r *mutationResolver) CreateDeveloper(ctx context.Context, input model.Crea
 
 // UpdateDeveloper is the resolver for the updateDeveloper field.
 func (r *mutationResolver) UpdateDeveloper(ctx context.Context, id string, input model.UpdateDeveloperInput) (*model.Developer, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	developer, err := r.nest.UpdateDeveloper(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id, nest.UpdateDeveloperInput(input))
+	developer, err := r.nest.UpdateDeveloper(ctx, viewerIdentity(viewer), id, nest.UpdateDeveloperInput(input))
 	if err != nil {
 		return nil, err
 	}
@@ -143,11 +128,11 @@ func (r *mutationResolver) UpdateDeveloper(ctx context.Context, id string, input
 
 // DeleteDeveloper is the resolver for the deleteDeveloper field.
 func (r *mutationResolver) DeleteDeveloper(ctx context.Context, id string) (*model.Developer, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	developer, err := r.nest.DeleteDeveloper(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id)
+	developer, err := r.nest.DeleteDeveloper(ctx, viewerIdentity(viewer), id)
 	if err != nil {
 		return nil, err
 	}
@@ -156,11 +141,11 @@ func (r *mutationResolver) DeleteDeveloper(ctx context.Context, id string) (*mod
 
 // CreatePublisher is the resolver for the createPublisher field.
 func (r *mutationResolver) CreatePublisher(ctx context.Context, input model.CreatePublisherInput) (*model.Publisher, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	publisher, err := r.nest.CreatePublisher(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, nest.CreatePublisherInput(input))
+	publisher, err := r.nest.CreatePublisher(ctx, viewerIdentity(viewer), nest.CreatePublisherInput(input))
 	if err != nil {
 		return nil, err
 	}
@@ -169,11 +154,11 @@ func (r *mutationResolver) CreatePublisher(ctx context.Context, input model.Crea
 
 // UpdatePublisher is the resolver for the updatePublisher field.
 func (r *mutationResolver) UpdatePublisher(ctx context.Context, id string, input model.UpdatePublisherInput) (*model.Publisher, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	publisher, err := r.nest.UpdatePublisher(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id, nest.UpdatePublisherInput(input))
+	publisher, err := r.nest.UpdatePublisher(ctx, viewerIdentity(viewer), id, nest.UpdatePublisherInput(input))
 	if err != nil {
 		return nil, err
 	}
@@ -182,11 +167,11 @@ func (r *mutationResolver) UpdatePublisher(ctx context.Context, id string, input
 
 // DeletePublisher is the resolver for the deletePublisher field.
 func (r *mutationResolver) DeletePublisher(ctx context.Context, id string) (*model.Publisher, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	publisher, err := r.nest.DeletePublisher(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id)
+	publisher, err := r.nest.DeletePublisher(ctx, viewerIdentity(viewer), id)
 	if err != nil {
 		return nil, err
 	}
@@ -195,54 +180,60 @@ func (r *mutationResolver) DeletePublisher(ctx context.Context, id string) (*mod
 
 // CreateServiceUser is the resolver for the createServiceUser field.
 func (r *mutationResolver) CreateServiceUser(ctx context.Context, input model.CreateServiceUserInput) (*model.ServiceUser, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	user, err := r.nest.CreateServiceUser(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, nest.CreateServiceUserInput(input))
+	user, err := r.nest.CreateServiceUser(ctx, viewerIdentity(viewer), nest.CreateServiceUserInput(input))
 	if err != nil {
 		return nil, err
 	}
-	return serviceUserFromNest(user), nil
+	return serviceUserForViewer(viewer, user), nil
 }
 
 // UpdateServiceUser is the resolver for the updateServiceUser field.
 func (r *mutationResolver) UpdateServiceUser(ctx context.Context, id string, input model.UpdateServiceUserInput) (*model.ServiceUser, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireSelfOrAdmin(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	user, err := r.nest.UpdateServiceUser(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id, nest.UpdateServiceUserInput(input))
+	user, err := r.nest.UpdateServiceUser(ctx, viewerIdentity(viewer), id, nest.UpdateServiceUserInput(input))
 	if err != nil {
 		return nil, err
 	}
-	return serviceUserFromNest(user), nil
+	return serviceUserForViewer(viewer, user), nil
 }
 
 // UpdateServiceUserPassword is the resolver for the updateServiceUserPassword field.
-func (r *mutationResolver) UpdateServiceUserPassword(ctx context.Context, id string, input model.UpdateServiceUserPasswordInput) (*model.ServiceUser, error) {
-	viewer, err := requireViewer(ctx)
+func (r *mutationResolver) UpdateServiceUserPassword(ctx context.Context, id string, input model.UpdateServiceUserPasswordInput) (*model.AuthPayload, error) {
+	viewer, err := requireSelf(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	user, err := r.nest.UpdateServiceUserPassword(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id, nest.UpdateServiceUserPasswordInput(input))
+	if _, err := r.nest.UpdateServiceUserPassword(ctx, viewerIdentity(viewer), id, nest.UpdateServiceUserPasswordInput(input)); err != nil {
+		return nil, err
+	}
+	// The backend bumped the token version, so every older token (including this
+	// request's) is now revoked. Hand back a fresh one.
+	user, token, err := r.auth.Reissue(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	return serviceUserFromNest(user), nil
+	return &model.AuthPayload{Token: token, User: userFromAuth(user)}, nil
 }
 
 // DeleteServiceUser is the resolver for the deleteServiceUser field.
 func (r *mutationResolver) DeleteServiceUser(ctx context.Context, id string) (*model.ServiceUser, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireSelfOrAdmin(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	user, err := r.nest.DeleteServiceUser(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id)
+	user, err := r.nest.DeleteServiceUser(ctx, viewerIdentity(viewer), id)
 	if err != nil {
 		return nil, err
 	}
-	return serviceUserFromNest(user), nil
+	r.auth.Forget(id)
+	return serviceUserForViewer(viewer, user), nil
 }
 
 // Me is the resolver for the me field.
@@ -251,12 +242,7 @@ func (r *queryResolver) Me(ctx context.Context) (*model.User, error) {
 	if err != nil {
 		return nil, err
 	}
-
-	user, ok := r.auth.UserByID(ctx, viewer.UserID)
-	if !ok {
-		return nil, nil
-	}
-	return userFromAuth(user), nil
+	return &model.User{ID: viewer.UserID, Email: viewer.Email, Role: model.Role(viewer.Role)}, nil
 }
 
 // Game is the resolver for the game field.
@@ -343,16 +329,20 @@ func (r *queryResolver) ServiceUser(ctx context.Context, id string) (*model.Serv
 	if err != nil {
 		return nil, err
 	}
-	return serviceUserFromNest(user), nil
+	return serviceUserForViewer(optionalViewer(ctx), user), nil
 }
 
 // ServiceUsers is the resolver for the serviceUsers field.
 func (r *queryResolver) ServiceUsers(ctx context.Context, page *int, limit *int) (*model.ServiceUserPage, error) {
+	viewer, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
 	pageValue, limitValue := valueOr(page, 1), valueOr(limit, 20)
 	if err := validatePagination(pageValue, limitValue); err != nil {
 		return nil, err
 	}
-	users, err := r.nest.ServiceUsers(ctx, pageValue, limitValue)
+	users, err := r.nest.ServiceUsers(ctx, viewerIdentity(viewer), pageValue, limitValue)
 	if err != nil {
 		return nil, err
 	}
@@ -408,13 +398,13 @@ func (r *queryResolver) Genres(ctx context.Context, page *int, limit *int) (*mod
 }
 
 func (r *mutationResolver) CreateGenre(ctx context.Context, input model.CreateGenreInput) (*model.Genre, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	payload := map[string]any{"name": input.Name, "description": input.Description}
 
-	value, err := r.nest.CreateGenre(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, payload)
+	value, err := r.nest.CreateGenre(ctx, viewerIdentity(viewer), payload)
 	if err != nil {
 		return nil, err
 	}
@@ -422,7 +412,7 @@ func (r *mutationResolver) CreateGenre(ctx context.Context, input model.CreateGe
 }
 
 func (r *mutationResolver) UpdateGenre(ctx context.Context, id string, input model.UpdateGenreInput) (*model.Genre, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -434,7 +424,7 @@ func (r *mutationResolver) UpdateGenre(ctx context.Context, id string, input mod
 		payload["description"] = input.Description.Value()
 	}
 
-	value, err := r.nest.UpdateGenre(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id, payload)
+	value, err := r.nest.UpdateGenre(ctx, viewerIdentity(viewer), id, payload)
 	if err != nil {
 		return nil, err
 	}
@@ -442,11 +432,11 @@ func (r *mutationResolver) UpdateGenre(ctx context.Context, id string, input mod
 }
 
 func (r *mutationResolver) DeleteGenre(ctx context.Context, id string) (*model.Genre, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	genre, err := r.nest.DeleteGenre(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id)
+	genre, err := r.nest.DeleteGenre(ctx, viewerIdentity(viewer), id)
 	if err != nil {
 		return nil, err
 	}
@@ -489,13 +479,13 @@ func (r *queryResolver) Platforms(ctx context.Context, page *int, limit *int) (*
 }
 
 func (r *mutationResolver) CreatePlatform(ctx context.Context, input model.CreatePlatformInput) (*model.Platform, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	payload := map[string]any{"name": input.Name, "manufacturer": input.Manufacturer, "release_year": input.ReleaseYear, "platform_type": input.PlatformType}
 
-	value, err := r.nest.CreatePlatform(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, payload)
+	value, err := r.nest.CreatePlatform(ctx, viewerIdentity(viewer), payload)
 	if err != nil {
 		return nil, err
 	}
@@ -503,7 +493,7 @@ func (r *mutationResolver) CreatePlatform(ctx context.Context, input model.Creat
 }
 
 func (r *mutationResolver) UpdatePlatform(ctx context.Context, id string, input model.UpdatePlatformInput) (*model.Platform, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -521,7 +511,7 @@ func (r *mutationResolver) UpdatePlatform(ctx context.Context, id string, input 
 		payload["platform_type"] = input.PlatformType.Value()
 	}
 
-	value, err := r.nest.UpdatePlatform(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id, payload)
+	value, err := r.nest.UpdatePlatform(ctx, viewerIdentity(viewer), id, payload)
 	if err != nil {
 		return nil, err
 	}
@@ -529,11 +519,11 @@ func (r *mutationResolver) UpdatePlatform(ctx context.Context, id string, input 
 }
 
 func (r *mutationResolver) DeletePlatform(ctx context.Context, id string) (*model.Platform, error) {
-	viewer, err := requireViewer(ctx)
+	viewer, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	platform, err := r.nest.DeletePlatform(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id)
+	platform, err := r.nest.DeletePlatform(ctx, viewerIdentity(viewer), id)
 	if err != nil {
 		return nil, err
 	}
@@ -598,14 +588,14 @@ func (r *mutationResolver) CreateReview(ctx context.Context, input model.CreateR
 	if err != nil {
 		return nil, err
 	}
-	gameID, err := numericID(&input.GameID, "gameID")
+	gameID, err := numericID(&input.GameID, "gameId")
 	if err != nil {
 		return nil, err
 	}
 	if err := validateRating(input.Rating); err != nil {
 		return nil, err
 	}
-	review, err := r.nest.CreateReview(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, map[string]any{"game_id": *gameID, "rating": input.Rating, "content": input.Content})
+	review, err := r.nest.CreateReview(ctx, viewerIdentity(viewer), map[string]any{"game_id": *gameID, "rating": input.Rating, "content": input.Content})
 	if err != nil {
 		return nil, err
 	}
@@ -632,7 +622,7 @@ func (r *mutationResolver) UpdateReview(ctx context.Context, id string, input mo
 	if input.Content.IsSet() {
 		payload["content"] = input.Content.Value()
 	}
-	review, err := r.nest.UpdateReview(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id, payload)
+	review, err := r.nest.UpdateReview(ctx, viewerIdentity(viewer), id, payload)
 	if err != nil {
 		return nil, err
 	}
@@ -646,7 +636,7 @@ func (r *mutationResolver) DeleteReview(ctx context.Context, id string) (*model.
 	if _, err := numericID(&id, "id"); err != nil {
 		return nil, err
 	}
-	review, err := r.nest.DeleteReview(ctx, nest.Identity{UserID: viewer.UserID, Role: viewer.Role}, id)
+	review, err := r.nest.DeleteReview(ctx, viewerIdentity(viewer), id)
 	if err != nil {
 		return nil, err
 	}

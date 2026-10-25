@@ -127,8 +127,11 @@ type ServiceUser struct {
 	Email     string  `json:"email"`
 	Bio       *string `json:"bio"`
 	AvatarURL *string `json:"avatar_url"`
-	CreatedAt *string `json:"created_at"`
-	UpdatedAt *string `json:"updated_at"`
+	Role      string  `json:"role"`
+	// TokenVersion is internal to auth and never exposed through GraphQL.
+	TokenVersion int     `json:"token_version"`
+	CreatedAt    *string `json:"created_at"`
+	UpdatedAt    *string `json:"updated_at"`
 }
 
 type ServiceUserPage = page[ServiceUser]
@@ -157,15 +160,8 @@ type CreateGameInput struct {
 	PublisherID *int64                         `json:"publisher_id,omitempty"`
 }
 
-type UpdateGameInput struct {
-	Genres      *[]GameGenreAssignmentInput    `json:"genres,omitempty"`
-	Platforms   *[]GamePlatformAssignmentInput `json:"platforms,omitempty"`
-	Title       *string                        `json:"title,omitempty"`
-	ReleaseDate *string                        `json:"release_date,omitempty"`
-	Description *string                        `json:"description,omitempty"`
-	DeveloperID *int64                         `json:"developer_id,omitempty"`
-	PublisherID *int64                         `json:"publisher_id,omitempty"`
-}
+// UpdateGameInput is a sparse payload: omitted keys are preserved, explicit nulls clear.
+type UpdateGameInput map[string]any
 
 type CreateDeveloperInput struct {
 	Name        string  `json:"name"`
@@ -196,7 +192,7 @@ type CreateServiceUserInput struct {
 	Email     string  `json:"email"`
 	Password  string  `json:"password"`
 	Bio       *string `json:"bio,omitempty"`
-	AvatarURL *string `json:"avatarUrl,omitempty"`
+	AvatarURL *string `json:"avatar_url,omitempty"`
 }
 
 type UpdateServiceUserInput struct {
@@ -309,26 +305,18 @@ func (c *Client) ServiceUserByID(ctx context.Context, id string) (ServiceUser, e
 	return user, err
 }
 
-func (c *Client) ServiceUsers(ctx context.Context, pageValue, limit int) (ServiceUserPage, error) {
+// ServiceUsers lists accounts; the backend restricts this to admins.
+func (c *Client) ServiceUsers(ctx context.Context, identity Identity, pageValue, limit int) (ServiceUserPage, error) {
 	path := fmt.Sprintf("/users?page=%d&limit=%d", pageValue, limit)
 	var users ServiceUserPage
-	err := c.gameService.Do(ctx, "GET", path, nil, nil, &users)
+	err := c.gameService.Do(ctx, "GET", path, toServiceIdentity(identity), nil, &users)
 	return users, err
 }
 
 func (c *Client) CreateServiceUser(ctx context.Context, identity Identity, input CreateServiceUserInput) (ServiceUser, error) {
-	avatarURL := input.AvatarURL
-	input.AvatarURL = nil
-
 	var user ServiceUser
 	err := c.gameService.Do(ctx, "POST", "/users", toServiceIdentity(identity), input, &user)
-	if err != nil || avatarURL == nil {
-		return user, err
-	}
-
-	return c.UpdateServiceUser(ctx, identity, user.ID.String(), UpdateServiceUserInput{
-		AvatarURL: avatarURL,
-	})
+	return user, err
 }
 
 func (c *Client) UpdateServiceUser(ctx context.Context, identity Identity, id string, input UpdateServiceUserInput) (ServiceUser, error) {

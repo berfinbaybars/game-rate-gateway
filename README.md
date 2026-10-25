@@ -5,8 +5,9 @@ Barebones Go GraphQL gateway for a game rating app.
 ## Responsibilities
 
 - Public GraphQL API via gqlgen.
-- End-user auth with signup/login, bcrypt password hashing, and JWT issuance.
-- JWT validation middleware for frontend requests.
+- End-user auth: signup/login against Game Rate Service users, JWT issuance and validation.
+- Authorization: catalog mutations need role `ADMIN`; account mutations need the user themselves (or an admin).
+- Each authenticated request re-checks the user's role and `token_version` (cached for `AUTH_USER_CACHE_TTL`, 30s by default), so demotions, deletions and password changes take effect quickly.
 - Resolver calls to backend REST services with `x-secret`, `user-id`, and `role` headers.
 - Named service registry so the gateway can call multiple services, such as `game-service` and `game-language-service`.
 - Browser-ready CORS, structured GraphQL errors, and frontend pagination metadata.
@@ -21,7 +22,9 @@ go run ./cmd/server
 
 The gateway loads `.env` automatically and preserves any variables already set by the shell. Change `PORT` in `.env` when the default port is occupied.
 
-GraphQL Playground runs at `http://localhost:8080/`. Frontend applications should send requests to `http://localhost:8080/graphql`. The older `/query` path remains available as an alias.
+With `APP_ENV=development`, GraphQL Playground runs at `http://localhost:8080/` and introspection is enabled. With any other `APP_ENV`, both are off and the gateway refuses to start unless `JWT_SECRET` and `GAME_SERVICE_SHARED_SECRET` are set to non-placeholder values of at least 32 characters.
+
+Other safeguards: HTTP server timeouts, a 1 MiB request body limit, a query complexity limit (`GRAPHQL_MAX_COMPLEXITY`, default 500), and internal errors (network failures, timeouts) are logged and returned as `Internal server error` with code `INTERNAL_SERVER_ERROR`. Frontend applications should send requests to `http://localhost:8080/graphql`. The older `/query` path remains available as an alias.
 
 The gateway health endpoint is `GET http://localhost:8080/health`.
 
@@ -82,7 +85,6 @@ This gateway currently expects REST endpoints shaped like:
 - `POST /users/{id}/password`
 - `DELETE /users/{id}`
 
-Review operations are intentionally not in the GraphQL schema yet because `game-service` does not currently expose review routes.
 
 ## Expected Game Language Service Endpoints
 
@@ -92,7 +94,7 @@ GraphQL query:
 
 ```graphql
 query {
-  gameLanguages(gameID: "1") {
+  gameLanguages(gameId: "1") {
     id
     language
     title
@@ -120,12 +122,19 @@ Authorization: Bearer <token>
 
 Ready-to-use operations are in [docs/frontend.graphql](/Users/berfinbaybars/Desktop/Coding/Game%20Rate%20Gateway/docs/frontend.graphql).
 
-The current auth store is process-local and is suitable only for development. Restarting the gateway clears accounts; persistent auth storage is the next production requirement.
+Authorization rules:
+
+- Catalog mutations (games, developers, publishers, genres, platforms) and `createServiceUser` require `ADMIN` (`FORBIDDEN` otherwise).
+- `serviceUsers` is admin-only. `serviceUser(id)` is public, but `email` is `null` unless the viewer is that user or an admin.
+- `updateServiceUser` and `deleteServiceUser` require the user themselves or an admin.
+- `updateServiceUserPassword` is self-only. It revokes all existing tokens and returns a new `AuthPayload` with a fresh token.
+- `signup` returns `CONFLICT` for a taken email; other validation errors keep the backend's message as `BAD_USER_INPUT`.
+
+Promote an admin directly in the database: `UPDATE users SET role = 'ADMIN' WHERE email = '...';`
 
 ## Known Service Issues
 
 - Publishers, genres, and platforms are registered by the backend.
-- `CreateUserDto` accepts `avatarUrl` while Prisma stores `avatar_url`. The gateway works around this by creating the user first and then applying the avatar through the update endpoint.
 - The `game-language-service` repository was not present beside these projects, so its configured `/games/{id}/languages` contract could not be verified locally.
 
 ## Genres and platforms
@@ -139,8 +148,8 @@ Authenticated mutations: `createGenre`, `updateGenre`, `deleteGenre`,
 omitted nullable metadata (preserve) from explicit `null` (clear). The backend
 validates field lengths, positive reference IDs, unique names, and release years.
 
-Game create/update inputs accept `genres: [{genreID: "1", isPrimary: true}]`
-and `platforms: [{platformID: "2", releaseDate: "2026-10-01"}]`.
+Game create/update inputs accept `genres: [{genreId: "1", isPrimary: true}]`
+and `platforms: [{platformId: "2", releaseDate: "2026-10-01"}]`.
 Omitted arrays preserve assignments; empty arrays clear them; supplied arrays
 replace them atomically. GraphQL `null` arrays behave like omission. At most one
 genre may be primary. Deleting a genre/platform removes its assignments and
@@ -157,13 +166,11 @@ schema execution code; resolver implementations are maintained manually with
 
 ## Reviews and persistent identity
 
-Production signup/login now use Game Rate Service users and credentials. JWT
+Signup/login use Game Rate Service users and credentials (`POST /users`, `POST /auth/verify`). JWT
 subjects are database user IDs, so authenticated review ownership refers to the
 same users as the review foreign keys. Signup keeps its existing email/password
 input and generates a unique initial username; users can change it through the
-existing profile update operation. Local test instances may still use the auth
-service's in-memory implementation. Existing development accounts created only
-in memory must sign up again against the persistent backend.
+existing profile update operation.
 
 Public review queries are `review(id)`, `gameReviews(id, page, limit)`, and
 `userReviews(id, page, limit)`. Authenticated mutations are `createReview(input)`,
@@ -172,8 +179,8 @@ JWT identity to the backend; review inputs never accept an author ID.
 
 ```graphql
 mutation {
-  createReview(input: {gameID: "1", rating: 10, content: "Great"}) {
-    id rating author { id username avatarURL }
+  createReview(input: {gameId: "1", rating: 10, content: "Great"}) {
+    id rating author { id username avatarUrl }
   }
 }
 ```
@@ -181,7 +188,7 @@ mutation {
 Ratings are GraphQL `Int` values from 1–10. Update inputs distinguish omitted
 fields from explicit null: omitting content preserves it, `content: null` clears
 it, and `rating: null` is invalid. Review authors exclude email and credentials.
-`Game.review_count` and `Game.average_rating` expose backend summaries; an unrated
+`Game.reviewCount` and `Game.averageRating` expose backend summaries; an unrated
 game has count zero and null average. Averages may be fractional.
 
 The backend's integer-rating migration must be applied before using review

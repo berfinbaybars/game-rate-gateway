@@ -15,13 +15,13 @@ func TestNumericID(t *testing.T) {
 	t.Parallel()
 
 	valid := "27"
-	id, err := numericID(&valid, "developerID")
+	id, err := numericID(&valid, "developerId")
 	if err != nil || id == nil || *id != 27 {
 		t.Fatalf("unexpected result: id=%v err=%v", id, err)
 	}
 
 	invalid := "developer-27"
-	if _, err := numericID(&invalid, "developerID"); err == nil {
+	if _, err := numericID(&invalid, "developerId"); err == nil {
 		t.Fatal("expected non-numeric ID to fail")
 	}
 }

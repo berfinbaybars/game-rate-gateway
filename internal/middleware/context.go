@@ -17,7 +17,7 @@ type Viewer struct {
 
 var (
 	ErrAuthenticationRequired = errors.New("authentication required")
-	ErrInvalidToken           = errors.New("invalid or expired bearer token")
+	ErrInvalidToken           = auth.ErrInvalidToken
 )
 
 type viewerKey struct{}
@@ -32,17 +32,19 @@ func Auth(authService *auth.Service) func(http.Handler) http.Handler {
 				return
 			}
 
-			claims, err := authService.ValidateToken(token)
+			// Resolves the token against the user's current role and token version.
+			// Errors are stored rather than returned so public queries still work.
+			user, err := authService.Authenticate(r.Context(), token)
 			if err != nil {
-				ctx := context.WithValue(r.Context(), authErrorKey{}, ErrInvalidToken)
+				ctx := context.WithValue(r.Context(), authErrorKey{}, err)
 				next.ServeHTTP(w, r.WithContext(ctx))
 				return
 			}
 
 			viewer := &Viewer{
-				UserID: claims.UserID,
-				Email:  claims.Email,
-				Role:   claims.Role,
+				UserID: user.ID,
+				Email:  user.Email,
+				Role:   user.Role,
 			}
 			ctx := context.WithValue(r.Context(), viewerKey{}, viewer)
 			next.ServeHTTP(w, r.WithContext(ctx))

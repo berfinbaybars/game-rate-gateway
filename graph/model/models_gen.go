@@ -3,7 +3,7 @@
 package model
 
 type CreateReviewInput struct {
-	GameID  string  `json:"gameID"`
+	GameID  string  `json:"gameId"`
 	Rating  int     `json:"rating"`
 	Content *string `json:"content,omitempty"`
 }
@@ -16,8 +16,8 @@ type Query struct {
 
 type Review struct {
 	ID        string        `json:"id"`
-	GameID    string        `json:"gameID"`
-	UserID    string        `json:"userID"`
+	GameID    string        `json:"gameId"`
+	UserID    string        `json:"userId"`
 	Rating    int           `json:"rating"`
 	Content   *string       `json:"content,omitempty"`
 	VoteScore int           `json:"voteScore"`
@@ -29,7 +29,7 @@ type Review struct {
 type ReviewAuthor struct {
 	ID        string  `json:"id"`
 	Username  string  `json:"username"`
-	AvatarURL *string `json:"avatarURL,omitempty"`
+	AvatarURL *string `json:"avatarUrl,omitempty"`
 }
 
 type ReviewPage struct {

@@ -28,6 +28,8 @@ query Games($page: Int = 1, $limit: Int = 20) {
           name
         }
       }
+      reviewCount
+      averageRating
     }
   }
 }
@@ -76,7 +78,7 @@ mutation CreateGame($input: CreateGameInput!) {
 }
 
 # Variables for CreateGame must use numeric strings for related IDs:
-# {"input":{"title":"Example","developerID":"1","publisherID":"2"}}
+# {"input":{"title":"Example","developerId":"1","publisherId":"2"}}
 
 # Browse genre/platform catalogs and their games.
 query BrowseCategories {
@@ -86,11 +88,11 @@ query BrowseCategories {
   platformGames(id: "2", page: 1, limit: 20) { total data { id title } }
 }
 
-# Requires an authenticated viewer. Replace IDs with catalog IDs.
+# Requires an ADMIN viewer. Replace IDs with catalog IDs.
 mutation AssignGameCategories {
   updateGame(id: "10", input: {
-    genres: [{ genreID: "1", isPrimary: true }]
-    platforms: [{ platformID: "2", releaseDate: "2026-10-01" }]
+    genres: [{ genreId: "1", isPrimary: true }]
+    platforms: [{ platformId: "2", releaseDate: "2026-10-01" }]
   }) {
     id
     genres { isPrimary genre { id name } }
@@ -100,4 +102,22 @@ mutation AssignGameCategories {
 
 mutation ClearGameCategories {
   updateGame(id: "10", input: { genres: [], platforms: [] }) { id }
+}
+
+# Explicit null clears a field; omitted fields are preserved. title cannot be null.
+mutation ClearGameDeveloper {
+  updateGame(id: "10", input: { developerId: null, releaseDate: null }) { id }
+}
+
+# email is null unless you are this user or an admin.
+query Profile($id: ID!) {
+  serviceUser(id: $id) { id username email bio avatarUrl }
+}
+
+# Self only. Old tokens stop working; store the returned token.
+mutation ChangePassword($id: ID!, $input: UpdateServiceUserPasswordInput!) {
+  updateServiceUserPassword(id: $id, input: $input) {
+    token
+    user { id email role }
+  }
 }

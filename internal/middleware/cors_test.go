@@ -27,6 +27,9 @@ func TestCORSAllowsConfiguredOriginAndPreflight(t *testing.T) {
 	if got := response.Header().Get("Access-Control-Allow-Headers"); got != "Authorization, Content-Type" {
 		t.Fatalf("unexpected allow headers: %q", got)
 	}
+	if got := response.Header().Get("Access-Control-Allow-Credentials"); got != "" {
+		t.Fatalf("credentials must not be allowed for bearer-token auth: %q", got)
+	}
 }
 
 func TestCORSDoesNotAllowUnknownOrigin(t *testing.T) {

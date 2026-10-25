@@ -20,11 +20,14 @@ type Query {
   developers(page: Int = 1, limit: Int = 20): DeveloperPage!
   publisher(id: ID!): Publisher
   publishers(page: Int = 1, limit: Int = 20): PublisherPage!
+  "Public profile. email is only returned to the user themselves and to admins."
   serviceUser(id: ID!): ServiceUser
+  "Admin only."
   serviceUsers(page: Int = 1, limit: Int = 20): ServiceUserPage!
-  gameLanguages(gameID: ID!): [GameLanguage!]!
+  gameLanguages(gameId: ID!): [GameLanguage!]!
 }
 
+# Catalog mutations (games, developers, publishers, genres, platforms) require role ADMIN.
 type Mutation {
   createReview(input: CreateReviewInput!): Review!
   updateReview(id: ID!, input: UpdateReviewInput!): Review!
@@ -46,9 +49,13 @@ type Mutation {
   createPublisher(input: CreatePublisherInput!): Publisher!
   updatePublisher(id: ID!, input: UpdatePublisherInput!): Publisher!
   deletePublisher(id: ID!): Publisher!
+  "Admin only. Regular users register through signup."
   createServiceUser(input: CreateServiceUserInput!): ServiceUser!
+  "The user themselves or an admin."
   updateServiceUser(id: ID!, input: UpdateServiceUserInput!): ServiceUser!
-  updateServiceUserPassword(id: ID!, input: UpdateServiceUserPasswordInput!): ServiceUser!
+  "The user themselves only. Revokes all existing tokens and returns a fresh one."
+  updateServiceUserPassword(id: ID!, input: UpdateServiceUserPasswordInput!): AuthPayload!
+  "The user themselves or an admin."
   deleteServiceUser(id: ID!): ServiceUser!
 }
 
@@ -68,14 +75,15 @@ type Game {
   title: String!
   releaseDate: String
   description: String
-  developerID: ID
-  publisherID: ID
+  developerId: ID
+  publisherId: ID
   developer: GameCompanyRef
   publisher: GameCompanyRef
   genres: [GameGenreRef!]!
   platforms: [GamePlatformRef!]!
-  review_count: Int!
-  average_rating: Float
+  reviewCount: Int!
+  "Average of 1-10 ratings; null when the game has no reviews."
+  averageRating: Float
   createdAt: String
   updatedAt: String
 }
@@ -131,9 +139,10 @@ type PublisherPage {
 type ServiceUser {
   id: ID!
   username: String!
-  email: String!
+  "null unless the viewer is this user or an admin."
+  email: String
   bio: String
-  avatarURL: String
+  avatarUrl: String
   createdAt: String
   updatedAt: String
 }
@@ -172,7 +181,7 @@ type NamedRef {
 
 type GameLanguage {
   id: ID!
-  gameID: ID!
+  gameId: ID!
   language: String!
   title: String!
 }
@@ -193,18 +202,20 @@ input CreateGameInput {
   title: String!
   releaseDate: String
   description: String
-  developerID: ID
-  publisherID: ID
+  developerId: ID
+  publisherId: ID
 }
 
+# Omitted fields are preserved; explicit null clears releaseDate, description,
+# developerId and publisherId. title cannot be null.
 input UpdateGameInput {
  genres: [GameGenreAssignmentInput!]
  platforms: [GamePlatformAssignmentInput!]
   title: String
   releaseDate: String
   description: String
-  developerID: ID
-  publisherID: ID
+  developerId: ID
+  publisherId: ID
 }
 
 input CreateDeveloperInput {
@@ -236,13 +247,13 @@ input CreateServiceUserInput {
   email: String!
   password: String!
   bio: String
-  avatarURL: String
+  avatarUrl: String
 }
 
 input UpdateServiceUserInput {
   username: String
   bio: String
-  avatarURL: String
+  avatarUrl: String
 }
 
 input UpdateServiceUserPasswordInput {
@@ -318,11 +329,11 @@ input UpdatePlatformInput {
 }
 
 input GameGenreAssignmentInput {
- genreID: ID!
+ genreId: ID!
  isPrimary: Boolean = false
 }
 input GamePlatformAssignmentInput {
- platformID: ID!
+ platformId: ID!
  releaseDate: String
 }
 
@@ -330,12 +341,12 @@ input GamePlatformAssignmentInput {
 type ReviewAuthor {
   id: ID!
   username: String!
-  avatarURL: String
+  avatarUrl: String
 }
 type Review {
   id: ID!
-  gameID: ID!
-  userID: ID!
+  gameId: ID!
+  userId: ID!
   rating: Int!
   content: String
   voteScore: Int!
@@ -353,7 +364,7 @@ type ReviewPage {
   data: [Review!]!
 }
 input CreateReviewInput {
-  gameID: ID!
+  gameId: ID!
   rating: Int!
   content: String
 }

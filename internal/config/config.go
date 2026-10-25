@@ -2,6 +2,7 @@ package config
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"os"
 	"strconv"
@@ -13,36 +14,105 @@ import (
 )
 
 type Config struct {
+	AppEnv             string
 	Port               string
 	CORSAllowedOrigins []string
 	JWT                auth.JWTConfig
 	Services           map[services.Name]services.Config
+	// MaxQueryComplexity caps the cost of a single GraphQL operation.
+	MaxQueryComplexity int
 }
 
-func Load() Config {
+// IsDevelopment enables dev-only conveniences: Playground, introspection and
+// fallback secrets.
+func (c Config) IsDevelopment() bool {
+	return c.AppEnv == "development"
+}
+
+const (
+	devJWTSecret    = "dev-secret-change-me"
+	devSharedSecret = "dev-shared-secret"
+	minSecretLength = 32
+)
+
+// Placeholder values shipped in .env.example; they are never accepted outside development.
+var placeholderSecrets = map[string]bool{
+	devJWTSecret:                 true,
+	devSharedSecret:              true,
+	"change-me-in-dev":           true,
+	"replace-with-shared-secret": true,
+}
+
+// Load reads configuration from the environment (and .env). Outside development it
+// refuses to start with missing, placeholder or short secrets.
+func Load() (Config, error) {
 	loadEnvFile(".env")
 
-	return Config{
+	cfg := Config{
+		AppEnv:             strings.ToLower(getEnv("APP_ENV", "development")),
 		Port:               getEnv("PORT", "8080"),
 		CORSAllowedOrigins: getCSVEnv("CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:5173"),
 		JWT: auth.JWTConfig{
-			Secret: getEnv("JWT_SECRET", "dev-secret-change-me"),
-			Issuer: getEnv("JWT_ISSUER", "game-rate-gateway"),
-			TTL:    getDurationEnv("JWT_TTL", 24*time.Hour),
+			Secret:       os.Getenv("JWT_SECRET"),
+			Issuer:       getEnv("JWT_ISSUER", "game-rate-gateway"),
+			TTL:          getDurationEnv("JWT_TTL", 24*time.Hour),
+			UserCacheTTL: getDurationEnv("AUTH_USER_CACHE_TTL", 30*time.Second),
 		},
 		Services: map[services.Name]services.Config{
 			services.GameService: {
 				BaseURL:      getEnv("GAME_SERVICE_BASE_URL", getEnv("NEST_BASE_URL", "http://localhost:3000/api/v1")),
-				SharedSecret: getEnv("GAME_SERVICE_SHARED_SECRET", getEnv("NEST_SHARED_SECRET", "dev-shared-secret")),
+				SharedSecret: getEnv("GAME_SERVICE_SHARED_SECRET", os.Getenv("NEST_SHARED_SECRET")),
 				SecretHeader: getEnv("GAME_SERVICE_SECRET_HEADER", "x-secret-gr8"),
 			},
 			services.GameLanguageService: {
 				BaseURL:      getEnv("GAME_LANGUAGE_SERVICE_BASE_URL", "http://localhost:3001"),
-				SharedSecret: getEnv("GAME_LANGUAGE_SERVICE_SHARED_SECRET", getEnv("NEST_SHARED_SECRET", "dev-shared-secret")),
+				SharedSecret: getEnv("GAME_LANGUAGE_SERVICE_SHARED_SECRET", os.Getenv("NEST_SHARED_SECRET")),
 				SecretHeader: getEnv("GAME_LANGUAGE_SERVICE_SECRET_HEADER", "x-secret"),
 			},
 		},
+		MaxQueryComplexity: getIntEnv("GRAPHQL_MAX_COMPLEXITY", 500),
 	}
+	return cfg, cfg.applySecretPolicy()
+}
+
+func (c *Config) applySecretPolicy() error {
+	if c.IsDevelopment() {
+		if c.JWT.Secret == "" {
+			c.JWT.Secret = devJWTSecret
+		}
+		for name, svc := range c.Services {
+			if svc.SharedSecret == "" {
+				svc.SharedSecret = devSharedSecret
+				c.Services[name] = svc
+			}
+		}
+		return nil
+	}
+
+	var problems []string
+	if err := checkSecret("JWT_SECRET", c.JWT.Secret); err != "" {
+		problems = append(problems, err)
+	}
+	// The game service is required; other services are validated once they are used.
+	if err := checkSecret("GAME_SERVICE_SHARED_SECRET", c.Services[services.GameService].SharedSecret); err != "" {
+		problems = append(problems, err)
+	}
+	if len(problems) > 0 {
+		return fmt.Errorf("refusing to start with APP_ENV=%s: %s", c.AppEnv, strings.Join(problems, "; "))
+	}
+	return nil
+}
+
+func checkSecret(name, value string) string {
+	switch {
+	case value == "":
+		return name + " is not set"
+	case placeholderSecrets[value]:
+		return name + " still has a placeholder value"
+	case len(value) < minSecretLength:
+		return fmt.Sprintf("%s must be at least %d characters", name, minSecretLength)
+	}
+	return ""
 }
 
 func loadEnvFile(path string) {
@@ -119,4 +189,12 @@ func getDurationEnv(key string, fallback time.Duration) time.Duration {
 		return fallback
 	}
 	return parsed
+}
+
+func getIntEnv(key string, fallback int) int {
+	value, err := strconv.Atoi(os.Getenv(key))
+	if err != nil || value <= 0 {
+		return fallback
+	}
+	return value
 }

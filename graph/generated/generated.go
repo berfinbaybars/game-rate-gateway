@@ -304,7 +304,7 @@ type MutationResolver interface {
 	DeletePublisher(ctx context.Context, id string) (*model.Publisher, error)
 	CreateServiceUser(ctx context.Context, input model.CreateServiceUserInput) (*model.ServiceUser, error)
 	UpdateServiceUser(ctx context.Context, id string, input model.UpdateServiceUserInput) (*model.ServiceUser, error)
-	UpdateServiceUserPassword(ctx context.Context, id string, input model.UpdateServiceUserPasswordInput) (*model.ServiceUser, error)
+	UpdateServiceUserPassword(ctx context.Context, id string, input model.UpdateServiceUserPasswordInput) (*model.AuthPayload, error)
 	DeleteServiceUser(ctx context.Context, id string) (*model.ServiceUser, error)
 }
 type QueryResolver interface {
@@ -440,7 +440,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.DeveloperPage.TotalPages(childComplexity), true
 
-	case "Game.average_rating":
+	case "Game.averageRating":
 		if e.ComplexityRoot.Game.AverageRating == nil {
 			break
 		}
@@ -464,7 +464,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Game.Developer(childComplexity), true
-	case "Game.developerID":
+	case "Game.developerId":
 		if e.ComplexityRoot.Game.DeveloperID == nil {
 			break
 		}
@@ -494,7 +494,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Game.Publisher(childComplexity), true
-	case "Game.publisherID":
+	case "Game.publisherId":
 		if e.ComplexityRoot.Game.PublisherID == nil {
 			break
 		}
@@ -506,7 +506,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Game.ReleaseDate(childComplexity), true
-	case "Game.review_count":
+	case "Game.reviewCount":
 		if e.ComplexityRoot.Game.ReviewCount == nil {
 			break
 		}
@@ -557,7 +557,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.GameGenreRef.IsPrimary(childComplexity), true
 
-	case "GameLanguage.gameID":
+	case "GameLanguage.gameId":
 		if e.ComplexityRoot.GameLanguage.GameID == nil {
 			break
 		}
@@ -1205,7 +1205,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.GameLanguages(childComplexity, args["gameID"].(string)), true
+		return e.ComplexityRoot.Query.GameLanguages(childComplexity, args["gameId"].(string)), true
 	case "Query.gameReviews":
 		if e.ComplexityRoot.Query.GameReviews == nil {
 			break
@@ -1386,7 +1386,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Review.CreatedAt(childComplexity), true
-	case "Review.gameID":
+	case "Review.gameId":
 		if e.ComplexityRoot.Review.GameID == nil {
 			break
 		}
@@ -1410,7 +1410,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Review.UpdatedAt(childComplexity), true
-	case "Review.userID":
+	case "Review.userId":
 		if e.ComplexityRoot.Review.UserID == nil {
 			break
 		}
@@ -1423,7 +1423,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Review.VoteScore(childComplexity), true
 
-	case "ReviewAuthor.avatarURL":
+	case "ReviewAuthor.avatarUrl":
 		if e.ComplexityRoot.ReviewAuthor.AvatarURL == nil {
 			break
 		}
@@ -1485,7 +1485,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ReviewPage.TotalPages(childComplexity), true
 
-	case "ServiceUser.avatarURL":
+	case "ServiceUser.avatarUrl":
 		if e.ComplexityRoot.ServiceUser.AvatarURL == nil {
 			break
 		}
@@ -1714,11 +1714,14 @@ type Query {
   developers(page: Int = 1, limit: Int = 20): DeveloperPage!
   publisher(id: ID!): Publisher
   publishers(page: Int = 1, limit: Int = 20): PublisherPage!
+  "Public profile. email is only returned to the user themselves and to admins."
   serviceUser(id: ID!): ServiceUser
+  "Admin only."
   serviceUsers(page: Int = 1, limit: Int = 20): ServiceUserPage!
-  gameLanguages(gameID: ID!): [GameLanguage!]!
+  gameLanguages(gameId: ID!): [GameLanguage!]!
 }
 
+# Catalog mutations (games, developers, publishers, genres, platforms) require role ADMIN.
 type Mutation {
   createReview(input: CreateReviewInput!): Review!
   updateReview(id: ID!, input: UpdateReviewInput!): Review!
@@ -1740,9 +1743,13 @@ type Mutation {
   createPublisher(input: CreatePublisherInput!): Publisher!
   updatePublisher(id: ID!, input: UpdatePublisherInput!): Publisher!
   deletePublisher(id: ID!): Publisher!
+  "Admin only. Regular users register through signup."
   createServiceUser(input: CreateServiceUserInput!): ServiceUser!
+  "The user themselves or an admin."
   updateServiceUser(id: ID!, input: UpdateServiceUserInput!): ServiceUser!
-  updateServiceUserPassword(id: ID!, input: UpdateServiceUserPasswordInput!): ServiceUser!
+  "The user themselves only. Revokes all existing tokens and returns a fresh one."
+  updateServiceUserPassword(id: ID!, input: UpdateServiceUserPasswordInput!): AuthPayload!
+  "The user themselves or an admin."
   deleteServiceUser(id: ID!): ServiceUser!
 }
 
@@ -1762,14 +1769,15 @@ type Game {
   title: String!
   releaseDate: String
   description: String
-  developerID: ID
-  publisherID: ID
+  developerId: ID
+  publisherId: ID
   developer: GameCompanyRef
   publisher: GameCompanyRef
   genres: [GameGenreRef!]!
   platforms: [GamePlatformRef!]!
-  review_count: Int!
-  average_rating: Float
+  reviewCount: Int!
+  "Average of 1-10 ratings; null when the game has no reviews."
+  averageRating: Float
   createdAt: String
   updatedAt: String
 }
@@ -1825,9 +1833,10 @@ type PublisherPage {
 type ServiceUser {
   id: ID!
   username: String!
-  email: String!
+  "null unless the viewer is this user or an admin."
+  email: String
   bio: String
-  avatarURL: String
+  avatarUrl: String
   createdAt: String
   updatedAt: String
 }
@@ -1866,7 +1875,7 @@ type NamedRef {
 
 type GameLanguage {
   id: ID!
-  gameID: ID!
+  gameId: ID!
   language: String!
   title: String!
 }
@@ -1887,18 +1896,20 @@ input CreateGameInput {
   title: String!
   releaseDate: String
   description: String
-  developerID: ID
-  publisherID: ID
+  developerId: ID
+  publisherId: ID
 }
 
+# Omitted fields are preserved; explicit null clears releaseDate, description,
+# developerId and publisherId. title cannot be null.
 input UpdateGameInput {
  genres: [GameGenreAssignmentInput!]
  platforms: [GamePlatformAssignmentInput!]
   title: String
   releaseDate: String
   description: String
-  developerID: ID
-  publisherID: ID
+  developerId: ID
+  publisherId: ID
 }
 
 input CreateDeveloperInput {
@@ -1930,13 +1941,13 @@ input CreateServiceUserInput {
   email: String!
   password: String!
   bio: String
-  avatarURL: String
+  avatarUrl: String
 }
 
 input UpdateServiceUserInput {
   username: String
   bio: String
-  avatarURL: String
+  avatarUrl: String
 }
 
 input UpdateServiceUserPasswordInput {
@@ -2012,11 +2023,11 @@ input UpdatePlatformInput {
 }
 
 input GameGenreAssignmentInput {
- genreID: ID!
+ genreId: ID!
  isPrimary: Boolean = false
 }
 input GamePlatformAssignmentInput {
- platformID: ID!
+ platformId: ID!
  releaseDate: String
 }
 
@@ -2024,12 +2035,12 @@ input GamePlatformAssignmentInput {
 type ReviewAuthor {
   id: ID!
   username: String!
-  avatarURL: String
+  avatarUrl: String
 }
 type Review {
   id: ID!
-  gameID: ID!
-  userID: ID!
+  gameId: ID!
+  userId: ID!
   rating: Int!
   content: String
   voteScore: Int!
@@ -2047,7 +2058,7 @@ type ReviewPage {
   data: [Review!]!
 }
 input CreateReviewInput {
-  gameID: ID!
+  gameId: ID!
   rating: Int!
   content: String
 }
@@ -2121,10 +2132,10 @@ func (ec *executionContext) childFields_Game(ctx context.Context, field graphql.
 		return ec.fieldContext_Game_releaseDate(ctx, field)
 	case "description":
 		return ec.fieldContext_Game_description(ctx, field)
-	case "developerID":
-		return ec.fieldContext_Game_developerID(ctx, field)
-	case "publisherID":
-		return ec.fieldContext_Game_publisherID(ctx, field)
+	case "developerId":
+		return ec.fieldContext_Game_developerId(ctx, field)
+	case "publisherId":
+		return ec.fieldContext_Game_publisherId(ctx, field)
 	case "developer":
 		return ec.fieldContext_Game_developer(ctx, field)
 	case "publisher":
@@ -2133,10 +2144,10 @@ func (ec *executionContext) childFields_Game(ctx context.Context, field graphql.
 		return ec.fieldContext_Game_genres(ctx, field)
 	case "platforms":
 		return ec.fieldContext_Game_platforms(ctx, field)
-	case "review_count":
-		return ec.fieldContext_Game_review_count(ctx, field)
-	case "average_rating":
-		return ec.fieldContext_Game_average_rating(ctx, field)
+	case "reviewCount":
+		return ec.fieldContext_Game_reviewCount(ctx, field)
+	case "averageRating":
+		return ec.fieldContext_Game_averageRating(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_Game_createdAt(ctx, field)
 	case "updatedAt":
@@ -2171,8 +2182,8 @@ func (ec *executionContext) childFields_GameLanguage(ctx context.Context, field 
 	switch field.Name {
 	case "id":
 		return ec.fieldContext_GameLanguage_id(ctx, field)
-	case "gameID":
-		return ec.fieldContext_GameLanguage_gameID(ctx, field)
+	case "gameId":
+		return ec.fieldContext_GameLanguage_gameId(ctx, field)
 	case "language":
 		return ec.fieldContext_GameLanguage_language(ctx, field)
 	case "title":
@@ -2341,10 +2352,10 @@ func (ec *executionContext) childFields_Review(ctx context.Context, field graphq
 	switch field.Name {
 	case "id":
 		return ec.fieldContext_Review_id(ctx, field)
-	case "gameID":
-		return ec.fieldContext_Review_gameID(ctx, field)
-	case "userID":
-		return ec.fieldContext_Review_userID(ctx, field)
+	case "gameId":
+		return ec.fieldContext_Review_gameId(ctx, field)
+	case "userId":
+		return ec.fieldContext_Review_userId(ctx, field)
 	case "rating":
 		return ec.fieldContext_Review_rating(ctx, field)
 	case "content":
@@ -2367,8 +2378,8 @@ func (ec *executionContext) childFields_ReviewAuthor(ctx context.Context, field 
 		return ec.fieldContext_ReviewAuthor_id(ctx, field)
 	case "username":
 		return ec.fieldContext_ReviewAuthor_username(ctx, field)
-	case "avatarURL":
-		return ec.fieldContext_ReviewAuthor_avatarURL(ctx, field)
+	case "avatarUrl":
+		return ec.fieldContext_ReviewAuthor_avatarUrl(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ReviewAuthor", field.Name)
 }
@@ -2403,8 +2414,8 @@ func (ec *executionContext) childFields_ServiceUser(ctx context.Context, field g
 		return ec.fieldContext_ServiceUser_email(ctx, field)
 	case "bio":
 		return ec.fieldContext_ServiceUser_bio(ctx, field)
-	case "avatarURL":
-		return ec.fieldContext_ServiceUser_avatarURL(ctx, field)
+	case "avatarUrl":
+		return ec.fieldContext_ServiceUser_avatarUrl(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_ServiceUser_createdAt(ctx, field)
 	case "updatedAt":
@@ -3014,14 +3025,14 @@ func (ec *executionContext) field_Query_developers_args(ctx context.Context, raw
 func (ec *executionContext) field_Query_gameLanguages_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "gameID",
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "gameId",
 		func(ctx context.Context, v any) (string, error) {
 			return ec.unmarshalNID2string(ctx, v)
 		})
 	if err != nil {
 		return nil, err
 	}
-	args["gameID"] = arg0
+	args["gameId"] = arg0
 	return args, nil
 }
 
@@ -3854,13 +3865,13 @@ func (ec *executionContext) fieldContext_Game_description(_ context.Context, fie
 	return graphql.NewScalarFieldContext("Game", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
-func (ec *executionContext) _Game_developerID(ctx context.Context, field graphql.CollectedField, obj *model.Game) (ret graphql.Marshaler) {
+func (ec *executionContext) _Game_developerId(ctx context.Context, field graphql.CollectedField, obj *model.Game) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Game_developerID(ctx, field)
+			return ec.fieldContext_Game_developerId(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			return obj.DeveloperID, nil
@@ -3873,17 +3884,17 @@ func (ec *executionContext) _Game_developerID(ctx context.Context, field graphql
 		false,
 	)
 }
-func (ec *executionContext) fieldContext_Game_developerID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Game_developerId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Game", field, false, false, errors.New("field of type ID does not have child fields"))
 }
 
-func (ec *executionContext) _Game_publisherID(ctx context.Context, field graphql.CollectedField, obj *model.Game) (ret graphql.Marshaler) {
+func (ec *executionContext) _Game_publisherId(ctx context.Context, field graphql.CollectedField, obj *model.Game) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Game_publisherID(ctx, field)
+			return ec.fieldContext_Game_publisherId(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			return obj.PublisherID, nil
@@ -3896,7 +3907,7 @@ func (ec *executionContext) _Game_publisherID(ctx context.Context, field graphql
 		false,
 	)
 }
-func (ec *executionContext) fieldContext_Game_publisherID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Game_publisherId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Game", field, false, false, errors.New("field of type ID does not have child fields"))
 }
 
@@ -4028,13 +4039,13 @@ func (ec *executionContext) fieldContext_Game_platforms(_ context.Context, field
 	return fc, nil
 }
 
-func (ec *executionContext) _Game_review_count(ctx context.Context, field graphql.CollectedField, obj *model.Game) (ret graphql.Marshaler) {
+func (ec *executionContext) _Game_reviewCount(ctx context.Context, field graphql.CollectedField, obj *model.Game) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Game_review_count(ctx, field)
+			return ec.fieldContext_Game_reviewCount(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			return obj.ReviewCount, nil
@@ -4047,17 +4058,17 @@ func (ec *executionContext) _Game_review_count(ctx context.Context, field graphq
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Game_review_count(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Game_reviewCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Game", field, false, false, errors.New("field of type Int does not have child fields"))
 }
 
-func (ec *executionContext) _Game_average_rating(ctx context.Context, field graphql.CollectedField, obj *model.Game) (ret graphql.Marshaler) {
+func (ec *executionContext) _Game_averageRating(ctx context.Context, field graphql.CollectedField, obj *model.Game) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Game_average_rating(ctx, field)
+			return ec.fieldContext_Game_averageRating(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			return obj.AverageRating, nil
@@ -4070,7 +4081,7 @@ func (ec *executionContext) _Game_average_rating(ctx context.Context, field grap
 		false,
 	)
 }
-func (ec *executionContext) fieldContext_Game_average_rating(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Game_averageRating(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Game", field, false, false, errors.New("field of type Float does not have child fields"))
 }
 
@@ -4267,13 +4278,13 @@ func (ec *executionContext) fieldContext_GameLanguage_id(_ context.Context, fiel
 	return graphql.NewScalarFieldContext("GameLanguage", field, false, false, errors.New("field of type ID does not have child fields"))
 }
 
-func (ec *executionContext) _GameLanguage_gameID(ctx context.Context, field graphql.CollectedField, obj *model.GameLanguage) (ret graphql.Marshaler) {
+func (ec *executionContext) _GameLanguage_gameId(ctx context.Context, field graphql.CollectedField, obj *model.GameLanguage) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_GameLanguage_gameID(ctx, field)
+			return ec.fieldContext_GameLanguage_gameId(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			return obj.GameID, nil
@@ -4286,7 +4297,7 @@ func (ec *executionContext) _GameLanguage_gameID(ctx context.Context, field grap
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_GameLanguage_gameID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_GameLanguage_gameId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("GameLanguage", field, false, false, errors.New("field of type ID does not have child fields"))
 }
 
@@ -5850,8 +5861,8 @@ func (ec *executionContext) _Mutation_updateServiceUserPassword(ctx context.Cont
 			return ec.Resolvers.Mutation().UpdateServiceUserPassword(ctx, fc.Args["id"].(string), fc.Args["input"].(model.UpdateServiceUserPasswordInput))
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *model.ServiceUser) graphql.Marshaler {
-			return ec.marshalNServiceUser2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐServiceUser(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v *model.AuthPayload) graphql.Marshaler {
+			return ec.marshalNAuthPayload2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐAuthPayload(ctx, selections, v)
 		},
 		true,
 		true,
@@ -5864,7 +5875,7 @@ func (ec *executionContext) fieldContext_Mutation_updateServiceUserPassword(ctx 
 		IsMethod:   true,
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_ServiceUser(ctx, field)
+			return ec.childFields_AuthPayload(ctx, field)
 		},
 	}
 	defer func() {
@@ -7400,7 +7411,7 @@ func (ec *executionContext) _Query_gameLanguages(ctx context.Context, field grap
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().GameLanguages(ctx, fc.Args["gameID"].(string))
+			return ec.Resolvers.Query().GameLanguages(ctx, fc.Args["gameId"].(string))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.GameLanguage) graphql.Marshaler {
@@ -7533,13 +7544,13 @@ func (ec *executionContext) fieldContext_Review_id(_ context.Context, field grap
 	return graphql.NewScalarFieldContext("Review", field, false, false, errors.New("field of type ID does not have child fields"))
 }
 
-func (ec *executionContext) _Review_gameID(ctx context.Context, field graphql.CollectedField, obj *model.Review) (ret graphql.Marshaler) {
+func (ec *executionContext) _Review_gameId(ctx context.Context, field graphql.CollectedField, obj *model.Review) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Review_gameID(ctx, field)
+			return ec.fieldContext_Review_gameId(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			return obj.GameID, nil
@@ -7552,17 +7563,17 @@ func (ec *executionContext) _Review_gameID(ctx context.Context, field graphql.Co
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Review_gameID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Review_gameId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Review", field, false, false, errors.New("field of type ID does not have child fields"))
 }
 
-func (ec *executionContext) _Review_userID(ctx context.Context, field graphql.CollectedField, obj *model.Review) (ret graphql.Marshaler) {
+func (ec *executionContext) _Review_userId(ctx context.Context, field graphql.CollectedField, obj *model.Review) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Review_userID(ctx, field)
+			return ec.fieldContext_Review_userId(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			return obj.UserID, nil
@@ -7575,7 +7586,7 @@ func (ec *executionContext) _Review_userID(ctx context.Context, field graphql.Co
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Review_userID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Review_userId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Review", field, false, false, errors.New("field of type ID does not have child fields"))
 }
 
@@ -7772,13 +7783,13 @@ func (ec *executionContext) fieldContext_ReviewAuthor_username(_ context.Context
 	return graphql.NewScalarFieldContext("ReviewAuthor", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
-func (ec *executionContext) _ReviewAuthor_avatarURL(ctx context.Context, field graphql.CollectedField, obj *model.ReviewAuthor) (ret graphql.Marshaler) {
+func (ec *executionContext) _ReviewAuthor_avatarUrl(ctx context.Context, field graphql.CollectedField, obj *model.ReviewAuthor) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_ReviewAuthor_avatarURL(ctx, field)
+			return ec.fieldContext_ReviewAuthor_avatarUrl(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			return obj.AvatarURL, nil
@@ -7791,7 +7802,7 @@ func (ec *executionContext) _ReviewAuthor_avatarURL(ctx context.Context, field g
 		false,
 	)
 }
-func (ec *executionContext) fieldContext_ReviewAuthor_avatarURL(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_ReviewAuthor_avatarUrl(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ReviewAuthor", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
@@ -8023,11 +8034,11 @@ func (ec *executionContext) _ServiceUser_email(ctx context.Context, field graphq
 			return obj.Email, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
 		},
 		true,
-		true,
+		false,
 	)
 }
 func (ec *executionContext) fieldContext_ServiceUser_email(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
@@ -8057,13 +8068,13 @@ func (ec *executionContext) fieldContext_ServiceUser_bio(_ context.Context, fiel
 	return graphql.NewScalarFieldContext("ServiceUser", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
-func (ec *executionContext) _ServiceUser_avatarURL(ctx context.Context, field graphql.CollectedField, obj *model.ServiceUser) (ret graphql.Marshaler) {
+func (ec *executionContext) _ServiceUser_avatarUrl(ctx context.Context, field graphql.CollectedField, obj *model.ServiceUser) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_ServiceUser_avatarURL(ctx, field)
+			return ec.fieldContext_ServiceUser_avatarUrl(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			return obj.AvatarURL, nil
@@ -8076,7 +8087,7 @@ func (ec *executionContext) _ServiceUser_avatarURL(ctx context.Context, field gr
 		false,
 	)
 }
-func (ec *executionContext) fieldContext_ServiceUser_avatarURL(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_ServiceUser_avatarUrl(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ServiceUser", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
@@ -9479,7 +9490,7 @@ func (ec *executionContext) unmarshalInputCreateGameInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"genres", "platforms", "title", "releaseDate", "description", "developerID", "publisherID"}
+	fieldsInOrder := [...]string{"genres", "platforms", "title", "releaseDate", "description", "developerId", "publisherId"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -9521,15 +9532,15 @@ func (ec *executionContext) unmarshalInputCreateGameInput(ctx context.Context, o
 				return it, err
 			}
 			it.Description = data
-		case "developerID":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("developerID"))
+		case "developerId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("developerId"))
 			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.DeveloperID = data
-		case "publisherID":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("publisherID"))
+		case "publisherId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("publisherId"))
 			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
@@ -9683,15 +9694,15 @@ func (ec *executionContext) unmarshalInputCreateReviewInput(ctx context.Context,
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"gameID", "rating", "content"}
+	fieldsInOrder := [...]string{"gameId", "rating", "content"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
-		case "gameID":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("gameID"))
+		case "gameId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("gameId"))
 			data, err := ec.unmarshalNID2string(ctx, v)
 			if err != nil {
 				return it, err
@@ -9727,7 +9738,7 @@ func (ec *executionContext) unmarshalInputCreateServiceUserInput(ctx context.Con
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"username", "email", "password", "bio", "avatarURL"}
+	fieldsInOrder := [...]string{"username", "email", "password", "bio", "avatarUrl"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -9762,8 +9773,8 @@ func (ec *executionContext) unmarshalInputCreateServiceUserInput(ctx context.Con
 				return it, err
 			}
 			it.Bio = data
-		case "avatarURL":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("avatarURL"))
+		case "avatarUrl":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("avatarUrl"))
 			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
@@ -9789,15 +9800,15 @@ func (ec *executionContext) unmarshalInputGameGenreAssignmentInput(ctx context.C
 		asMap["isPrimary"] = false
 	}
 
-	fieldsInOrder := [...]string{"genreID", "isPrimary"}
+	fieldsInOrder := [...]string{"genreId", "isPrimary"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
-		case "genreID":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("genreID"))
+		case "genreId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("genreId"))
 			data, err := ec.unmarshalNID2string(ctx, v)
 			if err != nil {
 				return it, err
@@ -9826,15 +9837,15 @@ func (ec *executionContext) unmarshalInputGamePlatformAssignmentInput(ctx contex
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"platformID", "releaseDate"}
+	fieldsInOrder := [...]string{"platformId", "releaseDate"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
-		case "platformID":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("platformID"))
+		case "platformId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("platformId"))
 			data, err := ec.unmarshalNID2string(ctx, v)
 			if err != nil {
 				return it, err
@@ -9981,7 +9992,7 @@ func (ec *executionContext) unmarshalInputUpdateGameInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"genres", "platforms", "title", "releaseDate", "description", "developerID", "publisherID"}
+	fieldsInOrder := [...]string{"genres", "platforms", "title", "releaseDate", "description", "developerId", "publisherId"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -10008,35 +10019,35 @@ func (ec *executionContext) unmarshalInputUpdateGameInput(ctx context.Context, o
 			if err != nil {
 				return it, err
 			}
-			it.Title = data
+			it.Title = graphql.OmittableOf(data)
 		case "releaseDate":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseDate"))
 			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.ReleaseDate = data
+			it.ReleaseDate = graphql.OmittableOf(data)
 		case "description":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("description"))
 			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.Description = data
-		case "developerID":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("developerID"))
+			it.Description = graphql.OmittableOf(data)
+		case "developerId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("developerId"))
 			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.DeveloperID = data
-		case "publisherID":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("publisherID"))
+			it.DeveloperID = graphql.OmittableOf(data)
+		case "publisherId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("publisherId"))
 			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.PublisherID = data
+			it.PublisherID = graphql.OmittableOf(data)
 		}
 	}
 	return it, nil
@@ -10222,7 +10233,7 @@ func (ec *executionContext) unmarshalInputUpdateServiceUserInput(ctx context.Con
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"username", "bio", "avatarURL"}
+	fieldsInOrder := [...]string{"username", "bio", "avatarUrl"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -10243,8 +10254,8 @@ func (ec *executionContext) unmarshalInputUpdateServiceUserInput(ctx context.Con
 				return it, err
 			}
 			it.Bio = data
-		case "avatarURL":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("avatarURL"))
+		case "avatarUrl":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("avatarUrl"))
 			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
@@ -10506,13 +10517,13 @@ func (ec *executionContext) _Game(ctx context.Context, sel ast.SelectionSet, obj
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
-		case "developerID":
-			out.Values[i] = ec._Game_developerID(ctx, field, obj)
+		case "developerId":
+			out.Values[i] = ec._Game_developerId(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
-		case "publisherID":
-			out.Values[i] = ec._Game_publisherID(ctx, field, obj)
+		case "publisherId":
+			out.Values[i] = ec._Game_publisherId(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
@@ -10536,13 +10547,13 @@ func (ec *executionContext) _Game(ctx context.Context, sel ast.SelectionSet, obj
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "review_count":
-			out.Values[i] = ec._Game_review_count(ctx, field, obj)
+		case "reviewCount":
+			out.Values[i] = ec._Game_reviewCount(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "average_rating":
-			out.Values[i] = ec._Game_average_rating(ctx, field, obj)
+		case "averageRating":
+			out.Values[i] = ec._Game_averageRating(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
@@ -10685,8 +10696,8 @@ func (ec *executionContext) _GameLanguage(ctx context.Context, sel ast.Selection
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "gameID":
-			out.Values[i] = ec._GameLanguage_gameID(ctx, field, obj)
+		case "gameId":
+			out.Values[i] = ec._GameLanguage_gameId(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -11972,13 +11983,13 @@ func (ec *executionContext) _Review(ctx context.Context, sel ast.SelectionSet, o
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "gameID":
-			out.Values[i] = ec._Review_gameID(ctx, field, obj)
+		case "gameId":
+			out.Values[i] = ec._Review_gameId(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "userID":
-			out.Values[i] = ec._Review_userID(ctx, field, obj)
+		case "userId":
+			out.Values[i] = ec._Review_userId(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -12055,8 +12066,8 @@ func (ec *executionContext) _ReviewAuthor(ctx context.Context, sel ast.Selection
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "avatarURL":
-			out.Values[i] = ec._ReviewAuthor_avatarURL(ctx, field, obj)
+		case "avatarUrl":
+			out.Values[i] = ec._ReviewAuthor_avatarUrl(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
@@ -12173,7 +12184,7 @@ func (ec *executionContext) _ServiceUser(ctx context.Context, sel ast.SelectionS
 			}
 		case "email":
 			out.Values[i] = ec._ServiceUser_email(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		case "bio":
@@ -12181,8 +12192,8 @@ func (ec *executionContext) _ServiceUser(ctx context.Context, sel ast.SelectionS
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
-		case "avatarURL":
-			out.Values[i] = ec._ServiceUser_avatarURL(ctx, field, obj)
+		case "avatarUrl":
+			out.Values[i] = ec._ServiceUser_avatarUrl(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}

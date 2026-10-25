@@ -18,14 +18,14 @@ type Game struct {
 	Title         string             `json:"title"`
 	ReleaseDate   *string            `json:"releaseDate,omitempty"`
 	Description   *string            `json:"description,omitempty"`
-	DeveloperID   *string            `json:"developerID,omitempty"`
-	PublisherID   *string            `json:"publisherID,omitempty"`
+	DeveloperID   *string            `json:"developerId,omitempty"`
+	PublisherID   *string            `json:"publisherId,omitempty"`
 	Developer     *GameCompanyRef    `json:"developer,omitempty"`
 	Publisher     *GameCompanyRef    `json:"publisher,omitempty"`
 	Genres        []*GameGenreRef    `json:"genres"`
 	Platforms     []*GamePlatformRef `json:"platforms"`
-	ReviewCount   int                `json:"review_count"`
-	AverageRating *float64           `json:"average_rating,omitempty"`
+	ReviewCount   int                `json:"reviewCount"`
+	AverageRating *float64           `json:"averageRating,omitempty"`
 	CreatedAt     *string            `json:"createdAt,omitempty"`
 	UpdatedAt     *string            `json:"updatedAt,omitempty"`
 }
@@ -81,9 +81,9 @@ type PublisherPage struct {
 type ServiceUser struct {
 	ID        string  `json:"id"`
 	Username  string  `json:"username"`
-	Email     string  `json:"email"`
+	Email     *string `json:"email,omitempty"`
 	Bio       *string `json:"bio,omitempty"`
-	AvatarURL *string `json:"avatarURL,omitempty"`
+	AvatarURL *string `json:"avatarUrl,omitempty"`
 	CreatedAt *string `json:"createdAt,omitempty"`
 	UpdatedAt *string `json:"updatedAt,omitempty"`
 }
@@ -122,7 +122,7 @@ type NamedRef struct {
 
 type GameLanguage struct {
 	ID       string `json:"id"`
-	GameID   string `json:"gameID"`
+	GameID   string `json:"gameId"`
 	Language string `json:"language"`
 	Title    string `json:"title"`
 }
@@ -143,18 +143,18 @@ type CreateGameInput struct {
 	Title       string                         `json:"title"`
 	ReleaseDate *string                        `json:"releaseDate,omitempty"`
 	Description *string                        `json:"description,omitempty"`
-	DeveloperID *string                        `json:"developerID,omitempty"`
-	PublisherID *string                        `json:"publisherID,omitempty"`
+	DeveloperID *string                        `json:"developerId,omitempty"`
+	PublisherID *string                        `json:"publisherId,omitempty"`
 }
 
 type UpdateGameInput struct {
 	Genres      []*GameGenreAssignmentInput    `json:"genres,omitempty"`
 	Platforms   []*GamePlatformAssignmentInput `json:"platforms,omitempty"`
-	Title       *string                        `json:"title,omitempty"`
-	ReleaseDate *string                        `json:"releaseDate,omitempty"`
-	Description *string                        `json:"description,omitempty"`
-	DeveloperID *string                        `json:"developerID,omitempty"`
-	PublisherID *string                        `json:"publisherID,omitempty"`
+	Title       graphql.Omittable[*string]     `json:"title,omitempty"`
+	ReleaseDate graphql.Omittable[*string]     `json:"releaseDate,omitempty"`
+	Description graphql.Omittable[*string]     `json:"description,omitempty"`
+	DeveloperID graphql.Omittable[*string]     `json:"developerId,omitempty"`
+	PublisherID graphql.Omittable[*string]     `json:"publisherId,omitempty"`
 }
 
 type CreateDeveloperInput struct {
@@ -186,13 +186,13 @@ type CreateServiceUserInput struct {
 	Email     string  `json:"email"`
 	Password  string  `json:"password"`
 	Bio       *string `json:"bio,omitempty"`
-	AvatarURL *string `json:"avatarURL,omitempty"`
+	AvatarURL *string `json:"avatarUrl,omitempty"`
 }
 
 type UpdateServiceUserInput struct {
 	Username  *string `json:"username,omitempty"`
 	Bio       *string `json:"bio,omitempty"`
-	AvatarURL *string `json:"avatarURL,omitempty"`
+	AvatarURL *string `json:"avatarUrl,omitempty"`
 }
 
 type UpdateServiceUserPasswordInput struct {
@@ -270,11 +270,11 @@ type UpdatePlatformInput struct {
 }
 
 type GameGenreAssignmentInput struct {
-	GenreID   string `json:"genreID"`
+	GenreID   string `json:"genreId"`
 	IsPrimary *bool  `json:"isPrimary,omitempty"`
 }
 type GamePlatformAssignmentInput struct {
-	PlatformID  string  `json:"platformID"`
+	PlatformID  string  `json:"platformId"`
 	ReleaseDate *string `json:"releaseDate,omitempty"`
 }
 

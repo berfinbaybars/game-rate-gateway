@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/99designs/gqlgen/graphql"
+
 	"game-rate-gateway/graph/model"
 	"game-rate-gateway/internal/auth"
 	"game-rate-gateway/internal/middleware"
@@ -22,6 +24,55 @@ func requireViewer(ctx context.Context) (*middleware.Viewer, error) {
 		return nil, middleware.ErrAuthenticationRequired
 	}
 	return viewer, nil
+}
+
+// requireAdmin allows only viewers whose current database role is ADMIN.
+func requireAdmin(ctx context.Context) (*middleware.Viewer, error) {
+	viewer, err := requireViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if viewer.Role != auth.RoleAdmin {
+		return nil, forbidden("admin role required")
+	}
+	return viewer, nil
+}
+
+// requireSelfOrAdmin allows the user identified by id, or any admin.
+func requireSelfOrAdmin(ctx context.Context, id string) (*middleware.Viewer, error) {
+	viewer, err := requireViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if viewer.UserID != id && viewer.Role != auth.RoleAdmin {
+		return nil, forbidden("you can only change your own account")
+	}
+	return viewer, nil
+}
+
+// requireSelf allows only the user identified by id.
+func requireSelf(ctx context.Context, id string) (*middleware.Viewer, error) {
+	viewer, err := requireViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if viewer.UserID != id {
+		return nil, forbidden("you can only change your own password")
+	}
+	return viewer, nil
+}
+
+// optionalViewer returns the authenticated viewer, or nil for anonymous/invalid tokens.
+func optionalViewer(ctx context.Context) *middleware.Viewer {
+	if middleware.AuthErrorFromContext(ctx) != nil {
+		return nil
+	}
+	viewer, _ := middleware.ViewerFromContext(ctx)
+	return viewer
+}
+
+func viewerIdentity(viewer *middleware.Viewer) nest.Identity {
+	return nest.Identity{UserID: viewer.UserID, Role: viewer.Role}
 }
 
 func userFromAuth(user auth.User) *model.User {
@@ -133,11 +184,21 @@ func publisherPageFromNest(page nest.PublisherPage) *model.PublisherPage {
 	return &model.PublisherPage{Total: page.Total, Page: page.Page, Limit: page.Limit, TotalPages: pageInfo.totalPages, HasNextPage: pageInfo.hasNext, HasPreviousPage: pageInfo.hasPrevious, Data: publishers}
 }
 
+// serviceUserForViewer exposes email only to the user themselves and to admins.
+func serviceUserForViewer(viewer *middleware.Viewer, user nest.ServiceUser) *model.ServiceUser {
+	result := serviceUserFromNest(user)
+	if viewer == nil || (viewer.UserID != result.ID && viewer.Role != auth.RoleAdmin) {
+		result.Email = nil
+	}
+	return result
+}
+
 func serviceUserFromNest(user nest.ServiceUser) *model.ServiceUser {
+	email := user.Email
 	return &model.ServiceUser{
 		ID:        user.ID.String(),
 		Username:  user.Username,
-		Email:     user.Email,
+		Email:     &email,
 		Bio:       user.Bio,
 		AvatarURL: user.AvatarURL,
 		CreatedAt: user.CreatedAt,
@@ -248,6 +309,55 @@ func platformPageFromNest(page nest.PlatformPage) *model.PlatformPage {
 	return &model.PlatformPage{Total: page.Total, Page: page.Page, Limit: page.Limit, TotalPages: pageInfo.totalPages, HasNextPage: pageInfo.hasNext, HasPreviousPage: pageInfo.hasPrevious, Data: platforms}
 }
 
+// updateGamePayload builds a sparse backend payload: omitted fields are left out and
+// explicit nulls are sent as null so the backend clears them.
+func updateGamePayload(input model.UpdateGameInput) (nest.UpdateGameInput, error) {
+	payload := nest.UpdateGameInput{}
+	genres, platforms, err := assignmentsToNest(input.Genres, input.Platforms)
+	if err != nil {
+		return nil, err
+	}
+	if genres != nil {
+		payload["genres"] = *genres
+	}
+	if platforms != nil {
+		payload["platforms"] = *platforms
+	}
+	if input.Title.IsSet() {
+		if input.Title.Value() == nil {
+			return nil, badUserInput("title cannot be null")
+		}
+		payload["title"] = *input.Title.Value()
+	}
+	if input.ReleaseDate.IsSet() {
+		payload["release_date"] = input.ReleaseDate.Value()
+	}
+	if input.Description.IsSet() {
+		payload["description"] = input.Description.Value()
+	}
+	for _, relation := range []struct {
+		field, key string
+		value      graphql.Omittable[*string]
+	}{
+		{"developerId", "developer_id", input.DeveloperID},
+		{"publisherId", "publisher_id", input.PublisherID},
+	} {
+		if !relation.value.IsSet() {
+			continue
+		}
+		id, err := numericID(relation.value.Value(), relation.field)
+		if err != nil {
+			return nil, err
+		}
+		if id == nil {
+			payload[relation.key] = nil
+		} else {
+			payload[relation.key] = *id
+		}
+	}
+	return payload, nil
+}
+
 // Pointers to slices preserve explicit [] when JSON is encoded with omitempty.
 func assignmentsToNest(genres []*model.GameGenreAssignmentInput, platforms []*model.GamePlatformAssignmentInput) (*[]nest.GameGenreAssignmentInput, *[]nest.GamePlatformAssignmentInput, error) {
 	var gs *[]nest.GameGenreAssignmentInput
@@ -255,7 +365,7 @@ func assignmentsToNest(genres []*model.GameGenreAssignmentInput, platforms []*mo
 	if genres != nil {
 		values := make([]nest.GameGenreAssignmentInput, 0, len(genres))
 		for _, g := range genres {
-			id, err := numericID(&g.GenreID, "genreID")
+			id, err := numericID(&g.GenreID, "genreId")
 			if err != nil {
 				return nil, nil, err
 			}
@@ -266,7 +376,7 @@ func assignmentsToNest(genres []*model.GameGenreAssignmentInput, platforms []*mo
 	if platforms != nil {
 		values := make([]nest.GamePlatformAssignmentInput, 0, len(platforms))
 		for _, p := range platforms {
-			id, err := numericID(&p.PlatformID, "platformID")
+			id, err := numericID(&p.PlatformID, "platformId")
 			if err != nil {
 				return nil, nil, err
 			}
