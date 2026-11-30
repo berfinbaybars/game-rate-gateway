@@ -31,6 +31,11 @@ models:
   Game:
     model:
       - game-rate-gateway/graph/model.Game
+    fields:
+      ratingDistribution:
+        resolver: true
+      viewerReview:
+        resolver: true
   GamePage:
     model:
       - game-rate-gateway/graph/model.GamePage
