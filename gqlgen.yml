@@ -36,24 +36,35 @@ models:
         resolver: true
       viewerReview:
         resolver: true
+      relatedGames:
+        resolver: true
   GamePage:
     model:
       - game-rate-gateway/graph/model.GamePage
   Developer:
     model:
       - game-rate-gateway/graph/model.Developer
+    fields:
+      stats:
+        resolver: true
   DeveloperPage:
     model:
       - game-rate-gateway/graph/model.DeveloperPage
   Publisher:
     model:
       - game-rate-gateway/graph/model.Publisher
+    fields:
+      stats:
+        resolver: true
   PublisherPage:
     model:
       - game-rate-gateway/graph/model.PublisherPage
   ServiceUser:
     model:
       - game-rate-gateway/graph/model.ServiceUser
+    fields:
+      stats:
+        resolver: true
   ServiceUserPage:
     model:
       - game-rate-gateway/graph/model.ServiceUserPage
@@ -117,6 +128,9 @@ models:
   Genre:
     model:
       - game-rate-gateway/graph/model.Genre
+    fields:
+      stats:
+        resolver: true
   GenrePage:
     model:
       - game-rate-gateway/graph/model.GenrePage
@@ -129,6 +143,9 @@ models:
   Platform:
     model:
       - game-rate-gateway/graph/model.Platform
+    fields:
+      stats:
+        resolver: true
   PlatformPage:
     model:
       - game-rate-gateway/graph/model.PlatformPage

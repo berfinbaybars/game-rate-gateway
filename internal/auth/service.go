@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -15,7 +16,8 @@ type Role string
 
 var (
 	ErrInvalidSignup      = errors.New("email and password with at least 8 characters are required")
-	ErrUserExists         = errors.New("user already exists")
+	ErrInvalidUsername    = errors.New("username must be 3-50 characters of letters, digits or underscores")
+	ErrUserExists         = errors.New("email or username is already taken")
 	ErrInvalidCredentials = errors.New("invalid credentials")
 	// ErrInvalidToken covers bad signatures, expiry, revoked token versions and deleted users.
 	ErrInvalidToken = errors.New("invalid or expired bearer token")
@@ -31,12 +33,18 @@ const (
 const defaultUserCacheTTL = 30 * time.Second
 
 // User is the identity stored in the game service and resolved for each request.
+// Username and AvatarURL are display fields; they refresh with the user cache.
 type User struct {
 	ID           string
 	Email        string
 	Role         Role
 	TokenVersion int
+	Username     string
+	AvatarURL    *string
 }
+
+// usernamePattern matches the game service's validation.
+var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9_]{3,50}$`)
 
 type Claims struct {
 	UserID string `json:"user_id"`
@@ -57,7 +65,7 @@ type JWTConfig struct {
 
 // Backend owns persistent users and credentials.
 type Backend interface {
-	CreateAuthUser(ctx context.Context, email, password string) (User, error)
+	CreateAuthUser(ctx context.Context, email, password, username string) (User, error)
 	AuthenticateUser(ctx context.Context, email, password string) (User, error)
 	// AuthUserByID returns ErrUserNotFound when the user does not exist.
 	AuthUserByID(ctx context.Context, id string) (User, error)
@@ -89,12 +97,16 @@ func NewService(cfg JWTConfig, backend Backend) *Service {
 	}
 }
 
-func (s *Service) Signup(ctx context.Context, email, password string) (User, string, error) {
+func (s *Service) Signup(ctx context.Context, email, password, username string) (User, string, error) {
 	email = normalizeEmail(email)
+	username = strings.TrimSpace(username)
 	if email == "" || len(password) < 8 {
 		return User{}, "", ErrInvalidSignup
 	}
-	user, err := s.backend.CreateAuthUser(ctx, email, password)
+	if !usernamePattern.MatchString(username) {
+		return User{}, "", ErrInvalidUsername
+	}
+	user, err := s.backend.CreateAuthUser(ctx, email, password, username)
 	if err != nil {
 		return User{}, "", err
 	}

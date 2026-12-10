@@ -10,9 +10,11 @@ import (
 )
 
 type Viewer struct {
-	UserID string
-	Email  string
-	Role   auth.Role
+	UserID    string
+	Email     string
+	Role      auth.Role
+	Username  string
+	AvatarURL *string
 }
 
 var (
@@ -42,9 +44,11 @@ func Auth(authService *auth.Service) func(http.Handler) http.Handler {
 			}
 
 			viewer := &Viewer{
-				UserID: user.ID,
-				Email:  user.Email,
-				Role:   user.Role,
+				UserID:    user.ID,
+				Email:     user.Email,
+				Role:      user.Role,
+				Username:  user.Username,
+				AvatarURL: user.AvatarURL,
 			}
 			ctx := context.WithValue(r.Context(), viewerKey{}, viewer)
 			next.ServeHTTP(w, r.WithContext(ctx))

@@ -24,7 +24,7 @@ import (
 // user 42 is a regular user, user 1 is an admin.
 type stubBackend struct{}
 
-func (stubBackend) CreateAuthUser(context.Context, string, string) (auth.User, error) {
+func (stubBackend) CreateAuthUser(context.Context, string, string, string) (auth.User, error) {
 	return auth.User{}, errors.New("not used")
 }
 
@@ -35,7 +35,7 @@ func (stubBackend) AuthenticateUser(context.Context, string, string) (auth.User,
 func (stubBackend) AuthUserByID(_ context.Context, id string) (auth.User, error) {
 	switch id {
 	case "42":
-		return auth.User{ID: "42", Email: "user@example.com", Role: auth.RoleUser}, nil
+		return auth.User{ID: "42", Email: "user@example.com", Role: auth.RoleUser, Username: "player"}, nil
 	case "1":
 		return auth.User{ID: "1", Email: "admin@example.com", Role: auth.RoleAdmin}, nil
 	}

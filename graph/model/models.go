@@ -8,9 +8,11 @@ type AuthPayload struct {
 }
 
 type User struct {
-	ID    string `json:"id"`
-	Email string `json:"email"`
-	Role  Role   `json:"role"`
+	ID        string  `json:"id"`
+	Email     string  `json:"email"`
+	Role      Role    `json:"role"`
+	Username  string  `json:"username"`
+	AvatarURL *string `json:"avatarUrl,omitempty"`
 }
 
 type Game struct {
@@ -18,6 +20,7 @@ type Game struct {
 	Title         string             `json:"title"`
 	ReleaseDate   *string            `json:"releaseDate,omitempty"`
 	Description   *string            `json:"description,omitempty"`
+	CoverURL      *string            `json:"coverUrl,omitempty"`
 	DeveloperID   *string            `json:"developerId,omitempty"`
 	PublisherID   *string            `json:"publisherId,omitempty"`
 	Developer     *GameCompanyRef    `json:"developer,omitempty"`
@@ -130,6 +133,7 @@ type GameLanguage struct {
 type SignupInput struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
+	Username string `json:"username"`
 }
 
 type LoginInput struct {
@@ -143,6 +147,7 @@ type CreateGameInput struct {
 	Title       string                         `json:"title"`
 	ReleaseDate *string                        `json:"releaseDate,omitempty"`
 	Description *string                        `json:"description,omitempty"`
+	CoverURL    *string                        `json:"coverUrl,omitempty"`
 	DeveloperID *string                        `json:"developerId,omitempty"`
 	PublisherID *string                        `json:"publisherId,omitempty"`
 }
@@ -153,6 +158,7 @@ type UpdateGameInput struct {
 	Title       graphql.Omittable[*string]     `json:"title,omitempty"`
 	ReleaseDate graphql.Omittable[*string]     `json:"releaseDate,omitempty"`
 	Description graphql.Omittable[*string]     `json:"description,omitempty"`
+	CoverURL    graphql.Omittable[*string]     `json:"coverUrl,omitempty"`
 	DeveloperID graphql.Omittable[*string]     `json:"developerId,omitempty"`
 	PublisherID graphql.Omittable[*string]     `json:"publisherId,omitempty"`
 }

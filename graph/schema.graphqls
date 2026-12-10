@@ -5,26 +5,33 @@ schema {
 
 type Query {
   review(id: ID!): Review
-  gameReviews(id: ID!, page: Int = 1, limit: Int = 20): ReviewPage!
-  userReviews(id: ID!, page: Int = 1, limit: Int = 20): ReviewPage!
+  "Latest reviews across all games, optionally narrowed by game and/or author."
+  reviews(filter: ReviewFilter, page: Int = 1, limit: Int = 20, sort: ReviewSortField, order: SortOrder): ReviewPage!
+  gameReviews(id: ID!, page: Int = 1, limit: Int = 20, sort: ReviewSortField, order: SortOrder): ReviewPage!
+  userReviews(id: ID!, page: Int = 1, limit: Int = 20, sort: ReviewSortField, order: SortOrder): ReviewPage!
  platform(id: ID!): Platform
  platforms(page: Int = 1, limit: Int = 20): PlatformPage!
- platformGames(id: ID!, page: Int = 1, limit: Int = 20): GamePage!
+ platformGames(id: ID!, page: Int = 1, limit: Int = 20, filter: GameFilter, sort: GameSortField, order: SortOrder): GamePage!
  genre(id: ID!): Genre
  genres(page: Int = 1, limit: Int = 20): GenrePage!
- genreGames(id: ID!, page: Int = 1, limit: Int = 20): GamePage!
+ genreGames(id: ID!, page: Int = 1, limit: Int = 20, filter: GameFilter, sort: GameSortField, order: SortOrder): GamePage!
   me: User
   game(id: ID!): Game
-  games(page: Int = 1, limit: Int = 20): GamePage!
+  "Filtered, sorted game list. Defaults to newest release first."
+  games(page: Int = 1, limit: Int = 20, filter: GameFilter, sort: GameSortField, order: SortOrder): GamePage!
   developer(id: ID!): Developer
   developers(page: Int = 1, limit: Int = 20): DeveloperPage!
+  developerGames(id: ID!, page: Int = 1, limit: Int = 20, filter: GameFilter, sort: GameSortField, order: SortOrder): GamePage!
   publisher(id: ID!): Publisher
   publishers(page: Int = 1, limit: Int = 20): PublisherPage!
+  publisherGames(id: ID!, page: Int = 1, limit: Int = 20, filter: GameFilter, sort: GameSortField, order: SortOrder): GamePage!
   "Public profile. email is only returned to the user themselves and to admins."
   serviceUser(id: ID!): ServiceUser
   "Admin only."
   serviceUsers(page: Int = 1, limit: Int = 20): ServiceUserPage!
   gameLanguages(gameId: ID!): [GameLanguage!]!
+  "Header quick-search: title/name matches in each group. limit applies per group (1-20)."
+  search(query: String!, limit: Int = 5): SearchResults!
 }
 
 # Catalog mutations (games, developers, publishers, genres, platforms) require role ADMIN.
@@ -32,6 +39,10 @@ type Mutation {
   createReview(input: CreateReviewInput!): Review!
   updateReview(id: ID!, input: UpdateReviewInput!): Review!
   deleteReview(id: ID!): Review!
+  "Sets or changes the viewer's vote. Authors cannot vote on their own reviews."
+  voteReview(id: ID!, type: ReviewVoteType!): Review!
+  "Removes the viewer's vote, if any."
+  clearReviewVote(id: ID!): Review!
  createPlatform(input: CreatePlatformInput!): Platform!
  updatePlatform(id: ID!, input: UpdatePlatformInput!): Platform!
  deletePlatform(id: ID!): Platform!
@@ -68,6 +79,8 @@ type User {
   id: ID!
   email: String!
   role: Role!
+  username: String!
+  avatarUrl: String
 }
 
 type Game {
@@ -75,6 +88,8 @@ type Game {
   title: String!
   releaseDate: String
   description: String
+  "Absolute http(s) URL of the cover image."
+  coverUrl: String
   developerId: ID
   publisherId: ID
   developer: GameCompanyRef
@@ -84,8 +99,86 @@ type Game {
   reviewCount: Int!
   "Average of 1-10 ratings; null when the game has no reviews."
   averageRating: Float
+  "Review count for each score from 1 to 10. Meant for detail pages (extra request per game)."
+  ratingDistribution: [RatingBucket!]!
+  "The signed-in viewer's review of this game; null when anonymous or not reviewed yet."
+  viewerReview: Review
+  "Games sharing this game's primary genre (or any of its genres), best rated first. Extra request per game."
+  relatedGames(limit: Int = 6): [Game!]!
   createdAt: String
   updatedAt: String
+}
+
+"Totals across a genre, platform, developer or publisher's games."
+type CatalogStats {
+  gameCount: Int!
+  reviewCount: Int!
+  "Average over all reviews of these games (each review counts once); null without reviews."
+  averageRating: Float
+}
+
+type UserStats {
+  reviewCount: Int!
+  "Average rating this user gives; null without reviews."
+  averageRating: Float
+  "Net votes (LIKE +1, DISLIKE -1) received across the user's reviews."
+  voteScore: Int!
+}
+
+type SearchResults {
+  query: String!
+  games: SearchGames!
+  developers: SearchDevelopers!
+  publishers: SearchPublishers!
+}
+"total counts every match; data holds the first matches (most reviewed games first)."
+type SearchGames {
+  total: Int!
+  data: [Game!]!
+}
+"total counts every match; data is alphabetical."
+type SearchDevelopers {
+  total: Int!
+  data: [Developer!]!
+}
+"total counts every match; data is alphabetical."
+type SearchPublishers {
+  total: Int!
+  data: [Publisher!]!
+}
+
+type RatingBucket {
+  rating: Int!
+  count: Int!
+}
+
+"All fields are optional and combine with AND."
+input GameFilter {
+  "Case-insensitive substring match on the title."
+  query: String
+  genreId: ID
+  platformId: ID
+  developerId: ID
+  publisherId: ID
+  "Inclusive lower bound on releaseDate (YYYY-MM-DD)."
+  releasedFrom: String
+  "Inclusive upper bound on releaseDate (YYYY-MM-DD)."
+  releasedTo: String
+  minReviews: Int
+}
+
+enum GameSortField {
+  RELEASE_DATE
+  TITLE
+  AVERAGE_RATING
+  REVIEW_COUNT
+  CREATED_AT
+}
+
+"When omitted, TITLE sorts ascending and every other field descending."
+enum SortOrder {
+  ASC
+  DESC
 }
 
 type GamePage {
@@ -103,6 +196,8 @@ type Developer {
   name: String!
   foundedYear: Int
   bio: String
+  "Extra request per developer; meant for detail pages."
+  stats: CatalogStats!
   createdAt: String
   updatedAt: String
 }
@@ -122,6 +217,8 @@ type Publisher {
   name: String!
   foundedYear: Int
   bio: String
+  "Extra request per publisher; meant for detail pages."
+  stats: CatalogStats!
   createdAt: String
   updatedAt: String
 }
@@ -143,6 +240,8 @@ type ServiceUser {
   email: String
   bio: String
   avatarUrl: String
+  "Extra request per user; meant for profile pages."
+  stats: UserStats!
   createdAt: String
   updatedAt: String
 }
@@ -189,6 +288,8 @@ type GameLanguage {
 input SignupInput {
   email: String!
   password: String!
+  "3-50 letters, digits or underscores."
+  username: String!
 }
 
 input LoginInput {
@@ -202,6 +303,8 @@ input CreateGameInput {
   title: String!
   releaseDate: String
   description: String
+  "Absolute http(s) image URL, max 500 characters."
+  coverUrl: String
   developerId: ID
   publisherId: ID
 }
@@ -214,6 +317,8 @@ input UpdateGameInput {
   title: String
   releaseDate: String
   description: String
+  "Absolute http(s) image URL, max 500 characters. null clears it."
+  coverUrl: String
   developerId: ID
   publisherId: ID
 }
@@ -270,6 +375,8 @@ type Genre {
  id: ID!
  name: String!
  description: String
+ "Extra request per genre; meant for detail pages."
+ stats: CatalogStats!
  createdAt: String
  updatedAt: String
 }
@@ -300,6 +407,8 @@ type Platform {
  manufacturer: String
  releaseYear: Int
  platformType: String
+ "Extra request per platform; meant for detail pages."
+ stats: CatalogStats!
  createdAt: String
  updatedAt: String
 }
@@ -343,14 +452,37 @@ type ReviewAuthor {
   username: String!
   avatarUrl: String
 }
+type ReviewGameRef {
+  id: ID!
+  title: String!
+  coverUrl: String
+}
+enum ReviewVoteType {
+  LIKE
+  DISLIKE
+}
+"Defaults to CREATED_AT, DESC."
+enum ReviewSortField {
+  CREATED_AT
+  VOTE_SCORE
+  RATING
+}
+input ReviewFilter {
+  gameId: ID
+  userId: ID
+}
 type Review {
   id: ID!
   gameId: ID!
   userId: ID!
   rating: Int!
   content: String
+  "Net score: each LIKE counts +1 and each DISLIKE -1."
   voteScore: Int!
   author: ReviewAuthor!
+  game: ReviewGameRef!
+  "The signed-in viewer's vote; null when anonymous or not voted."
+  viewerVote: ReviewVoteType
   createdAt: String!
   updatedAt: String!
 }

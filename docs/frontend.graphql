@@ -34,6 +34,7 @@ query Games($page: Int = 1, $limit: Int = 20) {
   }
 }
 
+# Game detail page. Send the viewer's token so viewerReview and viewerVote are filled in.
 query GameDetails($id: ID!) {
   game(id: $id) {
     id
@@ -48,6 +49,10 @@ query GameDetails($id: ID!) {
       id
       name
     }
+    genres {
+      isPrimary
+      genre { id name }
+    }
     platforms {
       releaseDate
       platform {
@@ -55,9 +60,120 @@ query GameDetails($id: ID!) {
         name
       }
     }
+    coverUrl
+    reviewCount
+    averageRating
+    ratingDistribution { rating count }
+    viewerReview { id rating content }
+    relatedGames(limit: 6) { id title coverUrl averageRating }
+  }
+  gameReviews(id: $id, limit: 10, sort: VOTE_SCORE) {
+    total
+    hasNextPage
+    data {
+      id rating content voteScore viewerVote createdAt
+      author { id username avatarUrl }
+    }
   }
 }
 
+# Home page sections.
+query Home($today: String!) {
+  topRated: games(limit: 10, sort: AVERAGE_RATING, filter: { minReviews: 3 }) {
+    data { id title coverUrl releaseDate averageRating reviewCount }
+  }
+  newReleases: games(limit: 10, sort: RELEASE_DATE, filter: { releasedTo: $today }) {
+    data { id title coverUrl releaseDate averageRating reviewCount }
+  }
+  mostReviewed: games(limit: 10, sort: REVIEW_COUNT) {
+    data { id title averageRating reviewCount }
+  }
+  latestReviews: reviews(limit: 10) {
+    data {
+      id rating content createdAt
+      game { id title coverUrl }
+      author { id username avatarUrl }
+    }
+  }
+  genres(limit: 50) { data { id name } }
+}
+
+# Browse page: every filter is optional.
+query BrowseGames($page: Int, $filter: GameFilter, $sort: GameSortField, $order: SortOrder) {
+  games(page: $page, limit: 24, filter: $filter, sort: $sort, order: $order) {
+    total totalPages page hasNextPage hasPreviousPage
+    data {
+      id title coverUrl releaseDate averageRating reviewCount
+      genres { isPrimary genre { id name } }
+    }
+  }
+}
+# Variables: {"filter":{"query":"zelda","genreId":"1","releasedFrom":"2017-01-01"},"sort":"TITLE"}
+
+query DeveloperPage($id: ID!, $page: Int) {
+  developer(id: $id) {
+    id name foundedYear bio
+    stats { gameCount reviewCount averageRating }
+  }
+  developerGames(id: $id, page: $page, sort: RELEASE_DATE) {
+    total totalPages data { id title coverUrl releaseDate averageRating reviewCount }
+  }
+}
+
+query PublisherPage($id: ID!, $page: Int) {
+  publisher(id: $id) {
+    id name foundedYear bio
+    stats { gameCount reviewCount averageRating }
+  }
+  publisherGames(id: $id, page: $page) {
+    total totalPages data { id title coverUrl releaseDate averageRating reviewCount }
+  }
+}
+
+query UserProfile($id: ID!, $page: Int) {
+  serviceUser(id: $id) {
+    id username bio avatarUrl createdAt
+    stats { reviewCount averageRating voteScore }
+  }
+  userReviews(id: $id, page: $page) {
+    total totalPages
+    data { id rating content createdAt game { id title coverUrl } }
+  }
+}
+
+# Header quick-search (debounce input; 1-100 characters).
+query QuickSearch($query: String!) {
+  search(query: $query, limit: 5) {
+    games { total data { id title coverUrl releaseDate } }
+    developers { total data { id name } }
+    publishers { total data { id name } }
+  }
+}
+
+query GenrePage($id: ID!, $page: Int, $sort: GameSortField) {
+  genre(id: $id) {
+    id name description
+    stats { gameCount reviewCount averageRating }
+  }
+  genreGames(id: $id, page: $page, limit: 24, sort: $sort) {
+    total totalPages data { id title coverUrl releaseDate averageRating reviewCount }
+  }
+}
+
+# Header / session.
+query Me {
+  me { id email role username avatarUrl }
+}
+
+mutation VoteReview($id: ID!, $type: ReviewVoteType!) {
+  voteReview(id: $id, type: $type) { id voteScore viewerVote }
+}
+
+mutation ClearReviewVote($id: ID!) {
+  clearReviewVote(id: $id) { id voteScore viewerVote }
+}
+
+# Variables: {"input":{"email":"me@example.com","password":"password123","username":"player_one"}}
 mutation Signup($input: SignupInput!) {
   signup(input: $input) {
     token
@@ -65,6 +181,7 @@ mutation Signup($input: SignupInput!) {
       id
       email
       role
+      username
     }
   }
 }

@@ -52,7 +52,7 @@ func ErrorPresenter(ctx context.Context, err error) *gqlerror.Error {
 		return presented
 	}
 
-	if errors.Is(err, auth.ErrInvalidSignup) {
+	if errors.Is(err, auth.ErrInvalidSignup) || errors.Is(err, auth.ErrInvalidUsername) {
 		presented.Extensions = map[string]any{"code": "BAD_USER_INPUT"}
 		return presented
 	}

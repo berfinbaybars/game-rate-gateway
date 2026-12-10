@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,7 +29,7 @@ func TestPersistentAuthenticationIdentity(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 				t.Fatal(err)
 			}
-			if input["email"] != "user@example.com" || input["password"] != "password123" || input["username"] == "" {
+			if input["email"] != "user@example.com" || input["password"] != "password123" || input["username"] != "reviewer" {
 				t.Errorf("unexpected signup payload: %v", input)
 			}
 			_ = json.NewEncoder(w).Encode(user)
@@ -58,12 +59,12 @@ func TestPersistentAuthenticationIdentity(t *testing.T) {
 	}
 	cfg := auth.JWTConfig{Secret: "secret", Issuer: "test", TTL: time.Hour}
 	service := auth.NewService(cfg, client)
-	user, token, err := service.Signup(context.Background(), "USER@example.com", "password123")
+	user, token, err := service.Signup(context.Background(), "USER@example.com", "password123", " reviewer ")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if user.ID != "812" {
-		t.Fatalf("wrong persistent ID: %s", user.ID)
+	if user.ID != "812" || user.Username != "reviewer" {
+		t.Fatalf("wrong persistent identity: %+v", user)
 	}
 	claims, err := service.ValidateToken(token)
 	if err != nil || claims.UserID != "812" {
@@ -89,6 +90,15 @@ func TestPersistentAuthenticationIdentity(t *testing.T) {
 	}
 }
 
+func TestSignupValidatesUsernameLocally(t *testing.T) {
+	service := auth.NewService(auth.JWTConfig{Secret: "secret", Issuer: "test", TTL: time.Hour}, nil)
+	for _, username := range []string{"", "ab", "has space", "dash-name", strings.Repeat("x", 51)} {
+		if _, _, err := service.Signup(context.Background(), "a@example.com", "password123", username); !errors.Is(err, auth.ErrInvalidUsername) {
+			t.Errorf("%q: expected ErrInvalidUsername, got %v", username, err)
+		}
+	}
+}
+
 func TestAuthErrorMapping(t *testing.T) {
 	status := http.StatusConflict
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -107,11 +117,11 @@ func TestAuthErrorMapping(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	if _, err := client.CreateAuthUser(ctx, "a@example.com", "password123"); !errors.Is(err, auth.ErrUserExists) {
+	if _, err := client.CreateAuthUser(ctx, "a@example.com", "password123", "player"); !errors.Is(err, auth.ErrUserExists) {
 		t.Fatalf("409 should map to ErrUserExists, got %v", err)
 	}
 	status = http.StatusBadRequest
-	if _, err := client.CreateAuthUser(ctx, "bad", "password123"); errors.Is(err, auth.ErrUserExists) || !services.IsStatusCode(err, http.StatusBadRequest) {
+	if _, err := client.CreateAuthUser(ctx, "bad", "password123", "player"); errors.Is(err, auth.ErrUserExists) || !services.IsStatusCode(err, http.StatusBadRequest) {
 		t.Fatalf("400 must keep the validation error, got %v", err)
 	}
 	status = http.StatusUnauthorized

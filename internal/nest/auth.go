@@ -2,7 +2,6 @@ package nest
 
 import (
 	"context"
-	"crypto/rand"
 	"net/http"
 
 	"game-rate-gateway/internal/auth"
@@ -10,10 +9,10 @@ import (
 )
 
 // User IDs come from PostgreSQL, so review ownership and JWT subjects share one identity.
-func (c *Client) CreateAuthUser(ctx context.Context, email, password string) (auth.User, error) {
+func (c *Client) CreateAuthUser(ctx context.Context, email, password, username string) (auth.User, error) {
 	var user ServiceUser
 	err := c.gameService.Do(ctx, "POST", "/users", nil, map[string]any{
-		"username": "user_" + rand.Text(), "email": email, "password": password,
+		"username": username, "email": email, "password": password,
 	}, &user)
 	if services.IsStatusCode(err, http.StatusConflict) {
 		return auth.User{}, auth.ErrUserExists
@@ -61,5 +60,7 @@ func authUserFromService(user ServiceUser) auth.User {
 		Email:        user.Email,
 		Role:         role,
 		TokenVersion: user.TokenVersion,
+		Username:     user.Username,
+		AvatarURL:    user.AvatarURL,
 	}
 }

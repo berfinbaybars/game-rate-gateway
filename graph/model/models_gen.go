@@ -2,10 +2,40 @@
 
 package model
 
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"strconv"
+)
+
+// Totals across a genre, platform, developer or publisher's games.
+type CatalogStats struct {
+	GameCount   int `json:"gameCount"`
+	ReviewCount int `json:"reviewCount"`
+	// Average over all reviews of these games (each review counts once); null without reviews.
+	AverageRating *float64 `json:"averageRating,omitempty"`
+}
+
 type CreateReviewInput struct {
 	GameID  string  `json:"gameId"`
 	Rating  int     `json:"rating"`
 	Content *string `json:"content,omitempty"`
+}
+
+// All fields are optional and combine with AND.
+type GameFilter struct {
+	// Case-insensitive substring match on the title.
+	Query       *string `json:"query,omitempty"`
+	GenreID     *string `json:"genreId,omitempty"`
+	PlatformID  *string `json:"platformId,omitempty"`
+	DeveloperID *string `json:"developerId,omitempty"`
+	PublisherID *string `json:"publisherId,omitempty"`
+	// Inclusive lower bound on releaseDate (YYYY-MM-DD).
+	ReleasedFrom *string `json:"releasedFrom,omitempty"`
+	// Inclusive upper bound on releaseDate (YYYY-MM-DD).
+	ReleasedTo *string `json:"releasedTo,omitempty"`
+	MinReviews *int    `json:"minReviews,omitempty"`
 }
 
 type Mutation struct {
@@ -14,22 +44,42 @@ type Mutation struct {
 type Query struct {
 }
 
+type RatingBucket struct {
+	Rating int `json:"rating"`
+	Count  int `json:"count"`
+}
+
 type Review struct {
-	ID        string        `json:"id"`
-	GameID    string        `json:"gameId"`
-	UserID    string        `json:"userId"`
-	Rating    int           `json:"rating"`
-	Content   *string       `json:"content,omitempty"`
-	VoteScore int           `json:"voteScore"`
-	Author    *ReviewAuthor `json:"author"`
-	CreatedAt string        `json:"createdAt"`
-	UpdatedAt string        `json:"updatedAt"`
+	ID      string  `json:"id"`
+	GameID  string  `json:"gameId"`
+	UserID  string  `json:"userId"`
+	Rating  int     `json:"rating"`
+	Content *string `json:"content,omitempty"`
+	// Net score: each LIKE counts +1 and each DISLIKE -1.
+	VoteScore int            `json:"voteScore"`
+	Author    *ReviewAuthor  `json:"author"`
+	Game      *ReviewGameRef `json:"game"`
+	// The signed-in viewer's vote; null when anonymous or not voted.
+	ViewerVote *ReviewVoteType `json:"viewerVote,omitempty"`
+	CreatedAt  string          `json:"createdAt"`
+	UpdatedAt  string          `json:"updatedAt"`
 }
 
 type ReviewAuthor struct {
 	ID        string  `json:"id"`
 	Username  string  `json:"username"`
 	AvatarURL *string `json:"avatarUrl,omitempty"`
+}
+
+type ReviewFilter struct {
+	GameID *string `json:"gameId,omitempty"`
+	UserID *string `json:"userId,omitempty"`
+}
+
+type ReviewGameRef struct {
+	ID       string  `json:"id"`
+	Title    string  `json:"title"`
+	CoverURL *string `json:"coverUrl,omitempty"`
 }
 
 type ReviewPage struct {
@@ -40,4 +90,267 @@ type ReviewPage struct {
 	HasNextPage     bool      `json:"hasNextPage"`
 	HasPreviousPage bool      `json:"hasPreviousPage"`
 	Data            []*Review `json:"data"`
+}
+
+// total counts every match; data is alphabetical.
+type SearchDevelopers struct {
+	Total int          `json:"total"`
+	Data  []*Developer `json:"data"`
+}
+
+// total counts every match; data holds the first matches (most reviewed games first).
+type SearchGames struct {
+	Total int     `json:"total"`
+	Data  []*Game `json:"data"`
+}
+
+// total counts every match; data is alphabetical.
+type SearchPublishers struct {
+	Total int          `json:"total"`
+	Data  []*Publisher `json:"data"`
+}
+
+type SearchResults struct {
+	Query      string            `json:"query"`
+	Games      *SearchGames      `json:"games"`
+	Developers *SearchDevelopers `json:"developers"`
+	Publishers *SearchPublishers `json:"publishers"`
+}
+
+type UserStats struct {
+	ReviewCount int `json:"reviewCount"`
+	// Average rating this user gives; null without reviews.
+	AverageRating *float64 `json:"averageRating,omitempty"`
+	// Net votes (LIKE +1, DISLIKE -1) received across the user's reviews.
+	VoteScore int `json:"voteScore"`
+}
+
+type GameSortField string
+
+const (
+	GameSortFieldReleaseDate   GameSortField = "RELEASE_DATE"
+	GameSortFieldTitle         GameSortField = "TITLE"
+	GameSortFieldAverageRating GameSortField = "AVERAGE_RATING"
+	GameSortFieldReviewCount   GameSortField = "REVIEW_COUNT"
+	GameSortFieldCreatedAt     GameSortField = "CREATED_AT"
+)
+
+var AllGameSortField = []GameSortField{
+	GameSortFieldReleaseDate,
+	GameSortFieldTitle,
+	GameSortFieldAverageRating,
+	GameSortFieldReviewCount,
+	GameSortFieldCreatedAt,
+}
+
+func (e GameSortField) IsValid() bool {
+	switch e {
+	case GameSortFieldReleaseDate, GameSortFieldTitle, GameSortFieldAverageRating, GameSortFieldReviewCount, GameSortFieldCreatedAt:
+		return true
+	}
+	return false
+}
+
+func (e GameSortField) String() string {
+	return string(e)
+}
+
+func (e *GameSortField) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = GameSortField(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid GameSortField", str)
+	}
+	return nil
+}
+
+func (e GameSortField) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *GameSortField) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e GameSortField) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// Defaults to CREATED_AT, DESC.
+type ReviewSortField string
+
+const (
+	ReviewSortFieldCreatedAt ReviewSortField = "CREATED_AT"
+	ReviewSortFieldVoteScore ReviewSortField = "VOTE_SCORE"
+	ReviewSortFieldRating    ReviewSortField = "RATING"
+)
+
+var AllReviewSortField = []ReviewSortField{
+	ReviewSortFieldCreatedAt,
+	ReviewSortFieldVoteScore,
+	ReviewSortFieldRating,
+}
+
+func (e ReviewSortField) IsValid() bool {
+	switch e {
+	case ReviewSortFieldCreatedAt, ReviewSortFieldVoteScore, ReviewSortFieldRating:
+		return true
+	}
+	return false
+}
+
+func (e ReviewSortField) String() string {
+	return string(e)
+}
+
+func (e *ReviewSortField) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ReviewSortField(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ReviewSortField", str)
+	}
+	return nil
+}
+
+func (e ReviewSortField) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *ReviewSortField) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e ReviewSortField) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type ReviewVoteType string
+
+const (
+	ReviewVoteTypeLike    ReviewVoteType = "LIKE"
+	ReviewVoteTypeDislike ReviewVoteType = "DISLIKE"
+)
+
+var AllReviewVoteType = []ReviewVoteType{
+	ReviewVoteTypeLike,
+	ReviewVoteTypeDislike,
+}
+
+func (e ReviewVoteType) IsValid() bool {
+	switch e {
+	case ReviewVoteTypeLike, ReviewVoteTypeDislike:
+		return true
+	}
+	return false
+}
+
+func (e ReviewVoteType) String() string {
+	return string(e)
+}
+
+func (e *ReviewVoteType) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ReviewVoteType(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ReviewVoteType", str)
+	}
+	return nil
+}
+
+func (e ReviewVoteType) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *ReviewVoteType) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e ReviewVoteType) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// When omitted, TITLE sorts ascending and every other field descending.
+type SortOrder string
+
+const (
+	SortOrderAsc  SortOrder = "ASC"
+	SortOrderDesc SortOrder = "DESC"
+)
+
+var AllSortOrder = []SortOrder{
+	SortOrderAsc,
+	SortOrderDesc,
+}
+
+func (e SortOrder) IsValid() bool {
+	switch e {
+	case SortOrderAsc, SortOrderDesc:
+		return true
+	}
+	return false
+}
+
+func (e SortOrder) String() string {
+	return string(e)
+}
+
+func (e *SortOrder) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SortOrder(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SortOrder", str)
+	}
+	return nil
+}
+
+func (e SortOrder) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SortOrder) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SortOrder) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
 }

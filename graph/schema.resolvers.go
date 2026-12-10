@@ -14,7 +14,7 @@ import (
 
 // Signup is the resolver for the signup field.
 func (r *mutationResolver) Signup(ctx context.Context, input model.SignupInput) (*model.AuthPayload, error) {
-	user, token, err := r.auth.Signup(ctx, input.Email, input.Password)
+	user, token, err := r.auth.Signup(ctx, input.Email, input.Password, input.Username)
 	if err != nil {
 		return nil, err
 	}
@@ -61,6 +61,7 @@ func (r *mutationResolver) CreateGame(ctx context.Context, input model.CreateGam
 		Title:       input.Title,
 		ReleaseDate: input.ReleaseDate,
 		Description: input.Description,
+		CoverURL:    input.CoverURL,
 		DeveloperID: developerID,
 		PublisherID: publisherID,
 	})
@@ -201,6 +202,8 @@ func (r *mutationResolver) UpdateServiceUser(ctx context.Context, id string, inp
 	if err != nil {
 		return nil, err
 	}
+	// Drop the cached identity so `me` shows the new username/avatar on the next request.
+	r.auth.Forget(id)
 	return serviceUserForViewer(viewer, user), nil
 }
 
@@ -242,7 +245,7 @@ func (r *queryResolver) Me(ctx context.Context) (*model.User, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &model.User{ID: viewer.UserID, Email: viewer.Email, Role: model.Role(viewer.Role)}, nil
+	return &model.User{ID: viewer.UserID, Email: viewer.Email, Role: model.Role(viewer.Role), Username: viewer.Username, AvatarURL: viewer.AvatarURL}, nil
 }
 
 // Game is the resolver for the game field.
@@ -258,12 +261,12 @@ func (r *queryResolver) Game(ctx context.Context, id string) (*model.Game, error
 }
 
 // Games is the resolver for the games field.
-func (r *queryResolver) Games(ctx context.Context, page *int, limit *int) (*model.GamePage, error) {
-	pageValue, limitValue := valueOr(page, 1), valueOr(limit, 20)
-	if err := validatePagination(pageValue, limitValue); err != nil {
+func (r *queryResolver) Games(ctx context.Context, page *int, limit *int, filter *model.GameFilter, sort *model.GameSortField, order *model.SortOrder) (*model.GamePage, error) {
+	params, err := gameListParams(page, limit, filter, sort, order)
+	if err != nil {
 		return nil, err
 	}
-	games, err := r.nest.Games(ctx, pageValue, limitValue)
+	games, err := r.nest.Games(ctx, params)
 	if err != nil {
 		return nil, err
 	}
@@ -443,12 +446,12 @@ func (r *mutationResolver) DeleteGenre(ctx context.Context, id string) (*model.G
 	return genreFromNest(genre), nil
 }
 
-func (r *queryResolver) GenreGames(ctx context.Context, id string, page *int, limit *int) (*model.GamePage, error) {
-	pageValue, limitValue := valueOr(page, 1), valueOr(limit, 20)
-	if err := validatePagination(pageValue, limitValue); err != nil {
+func (r *queryResolver) GenreGames(ctx context.Context, id string, page *int, limit *int, filter *model.GameFilter, sort *model.GameSortField, order *model.SortOrder) (*model.GamePage, error) {
+	params, err := gameListParams(page, limit, filter, sort, order)
+	if err != nil {
 		return nil, err
 	}
-	games, err := r.nest.GenreGames(ctx, id, pageValue, limitValue)
+	games, err := r.nest.GenreGames(ctx, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -530,12 +533,12 @@ func (r *mutationResolver) DeletePlatform(ctx context.Context, id string) (*mode
 	return platformFromNest(platform), nil
 }
 
-func (r *queryResolver) PlatformGames(ctx context.Context, id string, page *int, limit *int) (*model.GamePage, error) {
-	pageValue, limitValue := valueOr(page, 1), valueOr(limit, 20)
-	if err := validatePagination(pageValue, limitValue); err != nil {
+func (r *queryResolver) PlatformGames(ctx context.Context, id string, page *int, limit *int, filter *model.GameFilter, sort *model.GameSortField, order *model.SortOrder) (*model.GamePage, error) {
+	params, err := gameListParams(page, limit, filter, sort, order)
+	if err != nil {
 		return nil, err
 	}
-	games, err := r.nest.PlatformGames(ctx, id, pageValue, limitValue)
+	games, err := r.nest.PlatformGames(ctx, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -546,7 +549,7 @@ func (r *queryResolver) Review(ctx context.Context, id string) (*model.Review, e
 	if _, err := numericID(&id, "id"); err != nil {
 		return nil, err
 	}
-	review, err := r.nest.ReviewByID(ctx, id)
+	review, err := r.nest.ReviewByID(ctx, optionalIdentity(ctx), id)
 	if isNotFound(err) {
 		return nil, nil
 	}
@@ -555,29 +558,29 @@ func (r *queryResolver) Review(ctx context.Context, id string) (*model.Review, e
 	}
 	return reviewFromNest(review), nil
 }
-func (r *queryResolver) GameReviews(ctx context.Context, id string, page *int, limit *int) (*model.ReviewPage, error) {
+func (r *queryResolver) GameReviews(ctx context.Context, id string, page *int, limit *int, sort *model.ReviewSortField, order *model.SortOrder) (*model.ReviewPage, error) {
 	if _, err := numericID(&id, "id"); err != nil {
 		return nil, err
 	}
-	p, l := valueOr(page, 1), valueOr(limit, 20)
-	if err := validatePagination(p, l); err != nil {
+	params, err := reviewListParams(page, limit, sort, order)
+	if err != nil {
 		return nil, err
 	}
-	result, err := r.nest.GameReviews(ctx, id, p, l)
+	result, err := r.nest.GameReviews(ctx, optionalIdentity(ctx), id, params)
 	if err != nil {
 		return nil, err
 	}
 	return reviewPageFromNest(result), nil
 }
-func (r *queryResolver) UserReviews(ctx context.Context, id string, page *int, limit *int) (*model.ReviewPage, error) {
+func (r *queryResolver) UserReviews(ctx context.Context, id string, page *int, limit *int, sort *model.ReviewSortField, order *model.SortOrder) (*model.ReviewPage, error) {
 	if _, err := numericID(&id, "id"); err != nil {
 		return nil, err
 	}
-	p, l := valueOr(page, 1), valueOr(limit, 20)
-	if err := validatePagination(p, l); err != nil {
+	params, err := reviewListParams(page, limit, sort, order)
+	if err != nil {
 		return nil, err
 	}
-	result, err := r.nest.UserReviews(ctx, id, p, l)
+	result, err := r.nest.UserReviews(ctx, optionalIdentity(ctx), id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -642,3 +645,198 @@ func (r *mutationResolver) DeleteReview(ctx context.Context, id string) (*model.
 	}
 	return reviewFromNest(review), nil
 }
+
+// RatingDistribution is the resolver for the ratingDistribution field.
+func (r *gameResolver) RatingDistribution(ctx context.Context, obj *model.Game) ([]*model.RatingBucket, error) {
+	buckets, err := r.nest.RatingDistribution(ctx, obj.ID)
+	if err != nil {
+		return nil, err
+	}
+	return ratingBucketsFromNest(buckets), nil
+}
+
+// ViewerReview is the resolver for the viewerReview field.
+func (r *gameResolver) ViewerReview(ctx context.Context, obj *model.Game) (*model.Review, error) {
+	identity := optionalIdentity(ctx)
+	if identity == nil {
+		return nil, nil
+	}
+	page, err := r.nest.Reviews(ctx, identity, nest.ReviewListParams{Page: 1, Limit: 1, GameID: obj.ID, UserID: identity.UserID})
+	if err != nil {
+		return nil, err
+	}
+	if len(page.Data) == 0 {
+		return nil, nil
+	}
+	return reviewFromNest(page.Data[0]), nil
+}
+
+// VoteReview is the resolver for the voteReview field.
+func (r *mutationResolver) VoteReview(ctx context.Context, id string, typeArg model.ReviewVoteType) (*model.Review, error) {
+	viewer, err := requireViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := numericID(&id, "id"); err != nil {
+		return nil, err
+	}
+	review, err := r.nest.VoteReview(ctx, viewerIdentity(viewer), id, string(typeArg))
+	if err != nil {
+		return nil, err
+	}
+	return reviewFromNest(review), nil
+}
+
+// ClearReviewVote is the resolver for the clearReviewVote field.
+func (r *mutationResolver) ClearReviewVote(ctx context.Context, id string) (*model.Review, error) {
+	viewer, err := requireViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := numericID(&id, "id"); err != nil {
+		return nil, err
+	}
+	review, err := r.nest.ClearReviewVote(ctx, viewerIdentity(viewer), id)
+	if err != nil {
+		return nil, err
+	}
+	return reviewFromNest(review), nil
+}
+
+// Reviews is the resolver for the reviews field.
+func (r *queryResolver) Reviews(ctx context.Context, filter *model.ReviewFilter, page *int, limit *int, sort *model.ReviewSortField, order *model.SortOrder) (*model.ReviewPage, error) {
+	params, err := reviewListParams(page, limit, sort, order)
+	if err != nil {
+		return nil, err
+	}
+	if filter != nil {
+		if _, err := numericID(filter.GameID, "gameId"); err != nil {
+			return nil, err
+		}
+		if _, err := numericID(filter.UserID, "userId"); err != nil {
+			return nil, err
+		}
+		if filter.GameID != nil {
+			params.GameID = *filter.GameID
+		}
+		if filter.UserID != nil {
+			params.UserID = *filter.UserID
+		}
+	}
+	result, err := r.nest.Reviews(ctx, optionalIdentity(ctx), params)
+	if err != nil {
+		return nil, err
+	}
+	return reviewPageFromNest(result), nil
+}
+
+// DeveloperGames is the resolver for the developerGames field.
+func (r *queryResolver) DeveloperGames(ctx context.Context, id string, page *int, limit *int, filter *model.GameFilter, sort *model.GameSortField, order *model.SortOrder) (*model.GamePage, error) {
+	if _, err := numericID(&id, "id"); err != nil {
+		return nil, err
+	}
+	params, err := gameListParams(page, limit, filter, sort, order)
+	if err != nil {
+		return nil, err
+	}
+	games, err := r.nest.DeveloperGames(ctx, id, params)
+	if err != nil {
+		return nil, err
+	}
+	return gamePageFromNest(games), nil
+}
+
+// PublisherGames is the resolver for the publisherGames field.
+func (r *queryResolver) PublisherGames(ctx context.Context, id string, page *int, limit *int, filter *model.GameFilter, sort *model.GameSortField, order *model.SortOrder) (*model.GamePage, error) {
+	if _, err := numericID(&id, "id"); err != nil {
+		return nil, err
+	}
+	params, err := gameListParams(page, limit, filter, sort, order)
+	if err != nil {
+		return nil, err
+	}
+	games, err := r.nest.PublisherGames(ctx, id, params)
+	if err != nil {
+		return nil, err
+	}
+	return gamePageFromNest(games), nil
+}
+
+// Game returns generated.GameResolver implementation.
+func (r *Resolver) Game() generated.GameResolver { return &gameResolver{r} }
+
+type gameResolver struct{ *Resolver }
+
+// Search is the resolver for the search field.
+func (r *queryResolver) Search(ctx context.Context, query string, limit *int) (*model.SearchResults, error) {
+	return r.search(ctx, query, limit)
+}
+
+// RelatedGames is the resolver for the relatedGames field.
+func (r *gameResolver) RelatedGames(ctx context.Context, obj *model.Game, limit *int) ([]*model.Game, error) {
+	limitValue, err := validateShortLimit(limit, 6)
+	if err != nil {
+		return nil, err
+	}
+	games, err := r.nest.RelatedGames(ctx, obj.ID, limitValue)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]*model.Game, 0, len(games))
+	for _, game := range games {
+		result = append(result, gameFromNest(game))
+	}
+	return result, nil
+}
+
+// Stats is the resolver for the stats field.
+func (r *developerResolver) Stats(ctx context.Context, obj *model.Developer) (*model.CatalogStats, error) {
+	return r.catalogStats(ctx, nest.DevelopersResource, obj.ID)
+}
+
+// Stats is the resolver for the stats field.
+func (r *publisherResolver) Stats(ctx context.Context, obj *model.Publisher) (*model.CatalogStats, error) {
+	return r.catalogStats(ctx, nest.PublishersResource, obj.ID)
+}
+
+// Stats is the resolver for the stats field.
+func (r *genreResolver) Stats(ctx context.Context, obj *model.Genre) (*model.CatalogStats, error) {
+	return r.catalogStats(ctx, nest.GenresResource, obj.ID)
+}
+
+// Stats is the resolver for the stats field.
+func (r *platformResolver) Stats(ctx context.Context, obj *model.Platform) (*model.CatalogStats, error) {
+	return r.catalogStats(ctx, nest.PlatformsResource, obj.ID)
+}
+
+// Stats is the resolver for the stats field.
+func (r *serviceUserResolver) Stats(ctx context.Context, obj *model.ServiceUser) (*model.UserStats, error) {
+	stats, err := r.nest.UserStats(ctx, obj.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &model.UserStats{ReviewCount: stats.ReviewCount, AverageRating: stats.AverageRating, VoteScore: stats.VoteScore}, nil
+}
+
+// Developer returns generated.DeveloperResolver implementation.
+func (r *Resolver) Developer() generated.DeveloperResolver { return &developerResolver{r} }
+
+// Publisher returns generated.PublisherResolver implementation.
+func (r *Resolver) Publisher() generated.PublisherResolver { return &publisherResolver{r} }
+
+// Genre returns generated.GenreResolver implementation.
+func (r *Resolver) Genre() generated.GenreResolver { return &genreResolver{r} }
+
+// Platform returns generated.PlatformResolver implementation.
+func (r *Resolver) Platform() generated.PlatformResolver { return &platformResolver{r} }
+
+// ServiceUser returns generated.ServiceUserResolver implementation.
+func (r *Resolver) ServiceUser() generated.ServiceUserResolver { return &serviceUserResolver{r} }
+
+type (
+	developerResolver   struct{ *Resolver }
+	publisherResolver   struct{ *Resolver }
+	genreResolver       struct{ *Resolver }
+	platformResolver    struct{ *Resolver }
+	serviceUserResolver struct{ *Resolver }
+)

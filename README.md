@@ -128,7 +128,20 @@ Authorization rules:
 - `serviceUsers` is admin-only. `serviceUser(id)` is public, but `email` is `null` unless the viewer is that user or an admin.
 - `updateServiceUser` and `deleteServiceUser` require the user themselves or an admin.
 - `updateServiceUserPassword` is self-only. It revokes all existing tokens and returns a new `AuthPayload` with a fresh token.
-- `signup` returns `CONFLICT` for a taken email; other validation errors keep the backend's message as `BAD_USER_INPUT`.
+- `signup` requires `username` (3–50 letters, digits or underscores) and returns `CONFLICT` for a taken email or username; other validation errors keep the backend's message as `BAD_USER_INPUT`.
+- `voteReview` and `clearReviewVote` require a signed-in user; voting on your own review is `FORBIDDEN`.
+
+## Listing, search and page data
+
+- `games`, `genreGames`, `platformGames`, `developerGames` and `publisherGames` accept `filter: GameFilter` (`query`, `genreId`, `platformId`, `developerId`, `publisherId`, `releasedFrom`, `releasedTo`, `minReviews`), `sort: GameSortField` (`RELEASE_DATE` default, `TITLE`, `AVERAGE_RATING`, `REVIEW_COUNT`, `CREATED_AT`) and `order: SortOrder` (defaults to `ASC` for `TITLE`, `DESC` otherwise). On the per-category lists the path id overrides the matching filter.
+- `reviews(filter: {gameId, userId}, ...)` is the latest-reviews feed. `reviews`, `gameReviews` and `userReviews` accept `sort: ReviewSortField` (`CREATED_AT` default, `VOTE_SCORE`, `RATING`) and `order` (default `DESC`).
+- `Review.game { id title }` links a review to its game; `Review.viewerVote` is the signed-in viewer's vote (null when anonymous).
+- `Game.ratingDistribution` (ten `{ rating count }` buckets) and `Game.viewerReview` each cost one extra backend request per game, so select them on detail pages rather than in lists.
+- `search(query, limit)` is the header quick-search. It returns `games`, `developers` and `publishers`, each as `{ total data }`, with `limit` (1–20, default 5) results per group.
+- `Game.coverUrl` is an http(s) image URL, settable through `createGame`/`updateGame` (`null` clears it). `Review.game.coverUrl` lets review lists show covers.
+- `Game.relatedGames(limit)`, `stats` on `Developer`/`Publisher`/`Genre`/`Platform` (`gameCount reviewCount averageRating`) and `ServiceUser.stats` (`reviewCount averageRating voteScore`) each cost one extra backend request per object, so they are for detail and profile pages.
+- `me` returns `username` and `avatarUrl` alongside `id`, `email` and `role`. They refresh immediately after `updateServiceUser`, otherwise within `AUTH_USER_CACHE_TTL`.
+- Public reads forward the viewer's identity when a valid token is sent, so viewer-specific fields work without a separate request. Anonymous reads never send an identity.
 
 Promote an admin directly in the database: `UPDATE users SET role = 'ADMIN' WHERE email = '...';`
 
@@ -140,8 +153,9 @@ Promote an admin directly in the database: `UPDATE users SET role = 'ADMIN' WHER
 ## Genres and platforms
 
 Queries: `genre(id:)`, `genres(page:, limit:)`, `platform(id:)`,
-`platforms(page:, limit:)`, `genreGames(id:, page:, limit:)`, and
-`platformGames(id:, page:, limit:)`. Page results include totals and page navigation.
+`platforms(page:, limit:)`, `genreGames(id:, ...)`, and `platformGames(id:, ...)`
+(the game lists take the same filter/sort arguments as `games`). Page results include
+totals and page navigation.
 
 Authenticated mutations: `createGenre`, `updateGenre`, `deleteGenre`,
 `createPlatform`, `updatePlatform`, and `deletePlatform`. Update inputs distinguish
@@ -168,13 +182,13 @@ schema execution code; resolver implementations are maintained manually with
 
 Signup/login use Game Rate Service users and credentials (`POST /users`, `POST /auth/verify`). JWT
 subjects are database user IDs, so authenticated review ownership refers to the
-same users as the review foreign keys. Signup keeps its existing email/password
-input and generates a unique initial username; users can change it through the
-existing profile update operation.
+same users as the review foreign keys. Signup takes email, password and username;
+users can change their username through the profile update operation.
 
-Public review queries are `review(id)`, `gameReviews(id, page, limit)`, and
-`userReviews(id, page, limit)`. Authenticated mutations are `createReview(input)`,
-`updateReview(id, input)`, and `deleteReview(id)`. The gateway forwards the verified
+Public review queries are `review(id)`, `reviews(filter, ...)`, `gameReviews(id, ...)`,
+and `userReviews(id, ...)`. Authenticated mutations are `createReview(input)`,
+`updateReview(id, input)`, `deleteReview(id)`, `voteReview(id, type)` and
+`clearReviewVote(id)`. The gateway forwards the verified
 JWT identity to the backend; review inputs never accept an author ID.
 
 ```graphql

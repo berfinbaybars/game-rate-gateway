@@ -28,8 +28,14 @@ func NewExecutableSchema(cfg Config) graphql.ExecutableSchema {
 type Config = graphql.Config[ResolverRoot, DirectiveRoot, ComplexityRoot]
 
 type ResolverRoot interface {
+	Developer() DeveloperResolver
+	Game() GameResolver
+	Genre() GenreResolver
 	Mutation() MutationResolver
+	Platform() PlatformResolver
+	Publisher() PublisherResolver
 	Query() QueryResolver
+	ServiceUser() ServiceUserResolver
 }
 
 type DirectiveRoot struct {
@@ -41,12 +47,19 @@ type ComplexityRoot struct {
 		User  func(childComplexity int) int
 	}
 
+	CatalogStats struct {
+		AverageRating func(childComplexity int) int
+		GameCount     func(childComplexity int) int
+		ReviewCount   func(childComplexity int) int
+	}
+
 	Developer struct {
 		Bio         func(childComplexity int) int
 		CreatedAt   func(childComplexity int) int
 		FoundedYear func(childComplexity int) int
 		ID          func(childComplexity int) int
 		Name        func(childComplexity int) int
+		Stats       func(childComplexity int) int
 		UpdatedAt   func(childComplexity int) int
 	}
 
@@ -61,20 +74,24 @@ type ComplexityRoot struct {
 	}
 
 	Game struct {
-		AverageRating func(childComplexity int) int
-		CreatedAt     func(childComplexity int) int
-		Description   func(childComplexity int) int
-		Developer     func(childComplexity int) int
-		DeveloperID   func(childComplexity int) int
-		Genres        func(childComplexity int) int
-		ID            func(childComplexity int) int
-		Platforms     func(childComplexity int) int
-		Publisher     func(childComplexity int) int
-		PublisherID   func(childComplexity int) int
-		ReleaseDate   func(childComplexity int) int
-		ReviewCount   func(childComplexity int) int
-		Title         func(childComplexity int) int
-		UpdatedAt     func(childComplexity int) int
+		AverageRating      func(childComplexity int) int
+		CoverURL           func(childComplexity int) int
+		CreatedAt          func(childComplexity int) int
+		Description        func(childComplexity int) int
+		Developer          func(childComplexity int) int
+		DeveloperID        func(childComplexity int) int
+		Genres             func(childComplexity int) int
+		ID                 func(childComplexity int) int
+		Platforms          func(childComplexity int) int
+		Publisher          func(childComplexity int) int
+		PublisherID        func(childComplexity int) int
+		RatingDistribution func(childComplexity int) int
+		RelatedGames       func(childComplexity int, limit *int) int
+		ReleaseDate        func(childComplexity int) int
+		ReviewCount        func(childComplexity int) int
+		Title              func(childComplexity int) int
+		UpdatedAt          func(childComplexity int) int
+		ViewerReview       func(childComplexity int) int
 	}
 
 	GameCompanyRef struct {
@@ -116,6 +133,7 @@ type ComplexityRoot struct {
 		Description func(childComplexity int) int
 		ID          func(childComplexity int) int
 		Name        func(childComplexity int) int
+		Stats       func(childComplexity int) int
 		UpdatedAt   func(childComplexity int) int
 	}
 
@@ -130,6 +148,7 @@ type ComplexityRoot struct {
 	}
 
 	Mutation struct {
+		ClearReviewVote           func(childComplexity int, id string) int
 		CreateDeveloper           func(childComplexity int, input model.CreateDeveloperInput) int
 		CreateGame                func(childComplexity int, input model.CreateGameInput) int
 		CreateGenre               func(childComplexity int, input model.CreateGenreInput) int
@@ -154,6 +173,7 @@ type ComplexityRoot struct {
 		UpdateReview              func(childComplexity int, id string, input model.UpdateReviewInput) int
 		UpdateServiceUser         func(childComplexity int, id string, input model.UpdateServiceUserInput) int
 		UpdateServiceUserPassword func(childComplexity int, id string, input model.UpdateServiceUserPasswordInput) int
+		VoteReview                func(childComplexity int, id string, typeArg model.ReviewVoteType) int
 	}
 
 	NamedRef struct {
@@ -168,6 +188,7 @@ type ComplexityRoot struct {
 		Name         func(childComplexity int) int
 		PlatformType func(childComplexity int) int
 		ReleaseYear  func(childComplexity int) int
+		Stats        func(childComplexity int) int
 		UpdatedAt    func(childComplexity int) int
 	}
 
@@ -187,6 +208,7 @@ type ComplexityRoot struct {
 		FoundedYear func(childComplexity int) int
 		ID          func(childComplexity int) int
 		Name        func(childComplexity int) int
+		Stats       func(childComplexity int) int
 		UpdatedAt   func(childComplexity int) int
 	}
 
@@ -201,43 +223,60 @@ type ComplexityRoot struct {
 	}
 
 	Query struct {
-		Developer     func(childComplexity int, id string) int
-		Developers    func(childComplexity int, page *int, limit *int) int
-		Game          func(childComplexity int, id string) int
-		GameLanguages func(childComplexity int, gameID string) int
-		GameReviews   func(childComplexity int, id string, page *int, limit *int) int
-		Games         func(childComplexity int, page *int, limit *int) int
-		Genre         func(childComplexity int, id string) int
-		GenreGames    func(childComplexity int, id string, page *int, limit *int) int
-		Genres        func(childComplexity int, page *int, limit *int) int
-		Me            func(childComplexity int) int
-		Platform      func(childComplexity int, id string) int
-		PlatformGames func(childComplexity int, id string, page *int, limit *int) int
-		Platforms     func(childComplexity int, page *int, limit *int) int
-		Publisher     func(childComplexity int, id string) int
-		Publishers    func(childComplexity int, page *int, limit *int) int
-		Review        func(childComplexity int, id string) int
-		ServiceUser   func(childComplexity int, id string) int
-		ServiceUsers  func(childComplexity int, page *int, limit *int) int
-		UserReviews   func(childComplexity int, id string, page *int, limit *int) int
+		Developer      func(childComplexity int, id string) int
+		DeveloperGames func(childComplexity int, id string, page *int, limit *int, filter *model.GameFilter, sort *model.GameSortField, order *model.SortOrder) int
+		Developers     func(childComplexity int, page *int, limit *int) int
+		Game           func(childComplexity int, id string) int
+		GameLanguages  func(childComplexity int, gameID string) int
+		GameReviews    func(childComplexity int, id string, page *int, limit *int, sort *model.ReviewSortField, order *model.SortOrder) int
+		Games          func(childComplexity int, page *int, limit *int, filter *model.GameFilter, sort *model.GameSortField, order *model.SortOrder) int
+		Genre          func(childComplexity int, id string) int
+		GenreGames     func(childComplexity int, id string, page *int, limit *int, filter *model.GameFilter, sort *model.GameSortField, order *model.SortOrder) int
+		Genres         func(childComplexity int, page *int, limit *int) int
+		Me             func(childComplexity int) int
+		Platform       func(childComplexity int, id string) int
+		PlatformGames  func(childComplexity int, id string, page *int, limit *int, filter *model.GameFilter, sort *model.GameSortField, order *model.SortOrder) int
+		Platforms      func(childComplexity int, page *int, limit *int) int
+		Publisher      func(childComplexity int, id string) int
+		PublisherGames func(childComplexity int, id string, page *int, limit *int, filter *model.GameFilter, sort *model.GameSortField, order *model.SortOrder) int
+		Publishers     func(childComplexity int, page *int, limit *int) int
+		Review         func(childComplexity int, id string) int
+		Reviews        func(childComplexity int, filter *model.ReviewFilter, page *int, limit *int, sort *model.ReviewSortField, order *model.SortOrder) int
+		Search         func(childComplexity int, query string, limit *int) int
+		ServiceUser    func(childComplexity int, id string) int
+		ServiceUsers   func(childComplexity int, page *int, limit *int) int
+		UserReviews    func(childComplexity int, id string, page *int, limit *int, sort *model.ReviewSortField, order *model.SortOrder) int
+	}
+
+	RatingBucket struct {
+		Count  func(childComplexity int) int
+		Rating func(childComplexity int) int
 	}
 
 	Review struct {
-		Author    func(childComplexity int) int
-		Content   func(childComplexity int) int
-		CreatedAt func(childComplexity int) int
-		GameID    func(childComplexity int) int
-		ID        func(childComplexity int) int
-		Rating    func(childComplexity int) int
-		UpdatedAt func(childComplexity int) int
-		UserID    func(childComplexity int) int
-		VoteScore func(childComplexity int) int
+		Author     func(childComplexity int) int
+		Content    func(childComplexity int) int
+		CreatedAt  func(childComplexity int) int
+		Game       func(childComplexity int) int
+		GameID     func(childComplexity int) int
+		ID         func(childComplexity int) int
+		Rating     func(childComplexity int) int
+		UpdatedAt  func(childComplexity int) int
+		UserID     func(childComplexity int) int
+		ViewerVote func(childComplexity int) int
+		VoteScore  func(childComplexity int) int
 	}
 
 	ReviewAuthor struct {
 		AvatarURL func(childComplexity int) int
 		ID        func(childComplexity int) int
 		Username  func(childComplexity int) int
+	}
+
+	ReviewGameRef struct {
+		CoverURL func(childComplexity int) int
+		ID       func(childComplexity int) int
+		Title    func(childComplexity int) int
 	}
 
 	ReviewPage struct {
@@ -250,12 +289,35 @@ type ComplexityRoot struct {
 		TotalPages      func(childComplexity int) int
 	}
 
+	SearchDevelopers struct {
+		Data  func(childComplexity int) int
+		Total func(childComplexity int) int
+	}
+
+	SearchGames struct {
+		Data  func(childComplexity int) int
+		Total func(childComplexity int) int
+	}
+
+	SearchPublishers struct {
+		Data  func(childComplexity int) int
+		Total func(childComplexity int) int
+	}
+
+	SearchResults struct {
+		Developers func(childComplexity int) int
+		Games      func(childComplexity int) int
+		Publishers func(childComplexity int) int
+		Query      func(childComplexity int) int
+	}
+
 	ServiceUser struct {
 		AvatarURL func(childComplexity int) int
 		Bio       func(childComplexity int) int
 		CreatedAt func(childComplexity int) int
 		Email     func(childComplexity int) int
 		ID        func(childComplexity int) int
+		Stats     func(childComplexity int) int
 		UpdatedAt func(childComplexity int) int
 		Username  func(childComplexity int) int
 	}
@@ -271,9 +333,17 @@ type ComplexityRoot struct {
 	}
 
 	User struct {
-		Email func(childComplexity int) int
-		ID    func(childComplexity int) int
-		Role  func(childComplexity int) int
+		AvatarURL func(childComplexity int) int
+		Email     func(childComplexity int) int
+		ID        func(childComplexity int) int
+		Role      func(childComplexity int) int
+		Username  func(childComplexity int) int
+	}
+
+	UserStats struct {
+		AverageRating func(childComplexity int) int
+		ReviewCount   func(childComplexity int) int
+		VoteScore     func(childComplexity int) int
 	}
 }
 
@@ -281,10 +351,23 @@ type ComplexityRoot struct {
 
 // region    ************************** generated!.gotpl **************************
 
+type DeveloperResolver interface {
+	Stats(ctx context.Context, obj *model.Developer) (*model.CatalogStats, error)
+}
+type GameResolver interface {
+	RatingDistribution(ctx context.Context, obj *model.Game) ([]*model.RatingBucket, error)
+	ViewerReview(ctx context.Context, obj *model.Game) (*model.Review, error)
+	RelatedGames(ctx context.Context, obj *model.Game, limit *int) ([]*model.Game, error)
+}
+type GenreResolver interface {
+	Stats(ctx context.Context, obj *model.Genre) (*model.CatalogStats, error)
+}
 type MutationResolver interface {
 	CreateReview(ctx context.Context, input model.CreateReviewInput) (*model.Review, error)
 	UpdateReview(ctx context.Context, id string, input model.UpdateReviewInput) (*model.Review, error)
 	DeleteReview(ctx context.Context, id string) (*model.Review, error)
+	VoteReview(ctx context.Context, id string, typeArg model.ReviewVoteType) (*model.Review, error)
+	ClearReviewVote(ctx context.Context, id string) (*model.Review, error)
 	CreatePlatform(ctx context.Context, input model.CreatePlatformInput) (*model.Platform, error)
 	UpdatePlatform(ctx context.Context, id string, input model.UpdatePlatformInput) (*model.Platform, error)
 	DeletePlatform(ctx context.Context, id string) (*model.Platform, error)
@@ -307,26 +390,39 @@ type MutationResolver interface {
 	UpdateServiceUserPassword(ctx context.Context, id string, input model.UpdateServiceUserPasswordInput) (*model.AuthPayload, error)
 	DeleteServiceUser(ctx context.Context, id string) (*model.ServiceUser, error)
 }
+type PlatformResolver interface {
+	Stats(ctx context.Context, obj *model.Platform) (*model.CatalogStats, error)
+}
+type PublisherResolver interface {
+	Stats(ctx context.Context, obj *model.Publisher) (*model.CatalogStats, error)
+}
 type QueryResolver interface {
 	Review(ctx context.Context, id string) (*model.Review, error)
-	GameReviews(ctx context.Context, id string, page *int, limit *int) (*model.ReviewPage, error)
-	UserReviews(ctx context.Context, id string, page *int, limit *int) (*model.ReviewPage, error)
+	Reviews(ctx context.Context, filter *model.ReviewFilter, page *int, limit *int, sort *model.ReviewSortField, order *model.SortOrder) (*model.ReviewPage, error)
+	GameReviews(ctx context.Context, id string, page *int, limit *int, sort *model.ReviewSortField, order *model.SortOrder) (*model.ReviewPage, error)
+	UserReviews(ctx context.Context, id string, page *int, limit *int, sort *model.ReviewSortField, order *model.SortOrder) (*model.ReviewPage, error)
 	Platform(ctx context.Context, id string) (*model.Platform, error)
 	Platforms(ctx context.Context, page *int, limit *int) (*model.PlatformPage, error)
-	PlatformGames(ctx context.Context, id string, page *int, limit *int) (*model.GamePage, error)
+	PlatformGames(ctx context.Context, id string, page *int, limit *int, filter *model.GameFilter, sort *model.GameSortField, order *model.SortOrder) (*model.GamePage, error)
 	Genre(ctx context.Context, id string) (*model.Genre, error)
 	Genres(ctx context.Context, page *int, limit *int) (*model.GenrePage, error)
-	GenreGames(ctx context.Context, id string, page *int, limit *int) (*model.GamePage, error)
+	GenreGames(ctx context.Context, id string, page *int, limit *int, filter *model.GameFilter, sort *model.GameSortField, order *model.SortOrder) (*model.GamePage, error)
 	Me(ctx context.Context) (*model.User, error)
 	Game(ctx context.Context, id string) (*model.Game, error)
-	Games(ctx context.Context, page *int, limit *int) (*model.GamePage, error)
+	Games(ctx context.Context, page *int, limit *int, filter *model.GameFilter, sort *model.GameSortField, order *model.SortOrder) (*model.GamePage, error)
 	Developer(ctx context.Context, id string) (*model.Developer, error)
 	Developers(ctx context.Context, page *int, limit *int) (*model.DeveloperPage, error)
+	DeveloperGames(ctx context.Context, id string, page *int, limit *int, filter *model.GameFilter, sort *model.GameSortField, order *model.SortOrder) (*model.GamePage, error)
 	Publisher(ctx context.Context, id string) (*model.Publisher, error)
 	Publishers(ctx context.Context, page *int, limit *int) (*model.PublisherPage, error)
+	PublisherGames(ctx context.Context, id string, page *int, limit *int, filter *model.GameFilter, sort *model.GameSortField, order *model.SortOrder) (*model.GamePage, error)
 	ServiceUser(ctx context.Context, id string) (*model.ServiceUser, error)
 	ServiceUsers(ctx context.Context, page *int, limit *int) (*model.ServiceUserPage, error)
 	GameLanguages(ctx context.Context, gameID string) ([]*model.GameLanguage, error)
+	Search(ctx context.Context, query string, limit *int) (*model.SearchResults, error)
+}
+type ServiceUserResolver interface {
+	Stats(ctx context.Context, obj *model.ServiceUser) (*model.UserStats, error)
 }
 
 // endregion ************************** generated!.gotpl **************************
@@ -360,6 +456,25 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.AuthPayload.User(childComplexity), true
 
+	case "CatalogStats.averageRating":
+		if e.ComplexityRoot.CatalogStats.AverageRating == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CatalogStats.AverageRating(childComplexity), true
+	case "CatalogStats.gameCount":
+		if e.ComplexityRoot.CatalogStats.GameCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CatalogStats.GameCount(childComplexity), true
+	case "CatalogStats.reviewCount":
+		if e.ComplexityRoot.CatalogStats.ReviewCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CatalogStats.ReviewCount(childComplexity), true
+
 	case "Developer.bio":
 		if e.ComplexityRoot.Developer.Bio == nil {
 			break
@@ -390,6 +505,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Developer.Name(childComplexity), true
+	case "Developer.stats":
+		if e.ComplexityRoot.Developer.Stats == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Developer.Stats(childComplexity), true
 	case "Developer.updatedAt":
 		if e.ComplexityRoot.Developer.UpdatedAt == nil {
 			break
@@ -446,6 +567,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Game.AverageRating(childComplexity), true
+	case "Game.coverUrl":
+		if e.ComplexityRoot.Game.CoverURL == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Game.CoverURL(childComplexity), true
 	case "Game.createdAt":
 		if e.ComplexityRoot.Game.CreatedAt == nil {
 			break
@@ -500,6 +627,23 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Game.PublisherID(childComplexity), true
+	case "Game.ratingDistribution":
+		if e.ComplexityRoot.Game.RatingDistribution == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Game.RatingDistribution(childComplexity), true
+	case "Game.relatedGames":
+		if e.ComplexityRoot.Game.RelatedGames == nil {
+			break
+		}
+
+		args, err := ec.field_Game_relatedGames_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Game.RelatedGames(childComplexity, args["limit"].(*int)), true
 	case "Game.releaseDate":
 		if e.ComplexityRoot.Game.ReleaseDate == nil {
 			break
@@ -524,6 +668,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Game.UpdatedAt(childComplexity), true
+	case "Game.viewerReview":
+		if e.ComplexityRoot.Game.ViewerReview == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Game.ViewerReview(childComplexity), true
 
 	case "GameCompanyRef.id":
 		if e.ComplexityRoot.GameCompanyRef.ID == nil {
@@ -668,6 +818,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Genre.Name(childComplexity), true
+	case "Genre.stats":
+		if e.ComplexityRoot.Genre.Stats == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Genre.Stats(childComplexity), true
 	case "Genre.updatedAt":
 		if e.ComplexityRoot.Genre.UpdatedAt == nil {
 			break
@@ -718,6 +874,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.GenrePage.TotalPages(childComplexity), true
 
+	case "Mutation.clearReviewVote":
+		if e.ComplexityRoot.Mutation.ClearReviewVote == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_clearReviewVote_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ClearReviewVote(childComplexity, args["id"].(string)), true
 	case "Mutation.createDeveloper":
 		if e.ComplexityRoot.Mutation.CreateDeveloper == nil {
 			break
@@ -982,6 +1149,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.UpdateServiceUserPassword(childComplexity, args["id"].(string), args["input"].(model.UpdateServiceUserPasswordInput)), true
+	case "Mutation.voteReview":
+		if e.ComplexityRoot.Mutation.VoteReview == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_voteReview_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.VoteReview(childComplexity, args["id"].(string), args["type"].(model.ReviewVoteType)), true
 
 	case "NamedRef.id":
 		if e.ComplexityRoot.NamedRef.ID == nil {
@@ -1032,6 +1210,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Platform.ReleaseYear(childComplexity), true
+	case "Platform.stats":
+		if e.ComplexityRoot.Platform.Stats == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Platform.Stats(childComplexity), true
 	case "Platform.updatedAt":
 		if e.ComplexityRoot.Platform.UpdatedAt == nil {
 			break
@@ -1112,6 +1296,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Publisher.Name(childComplexity), true
+	case "Publisher.stats":
+		if e.ComplexityRoot.Publisher.Stats == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Publisher.Stats(childComplexity), true
 	case "Publisher.updatedAt":
 		if e.ComplexityRoot.Publisher.UpdatedAt == nil {
 			break
@@ -1173,6 +1363,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.Developer(childComplexity, args["id"].(string)), true
+	case "Query.developerGames":
+		if e.ComplexityRoot.Query.DeveloperGames == nil {
+			break
+		}
+
+		args, err := ec.field_Query_developerGames_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.DeveloperGames(childComplexity, args["id"].(string), args["page"].(*int), args["limit"].(*int), args["filter"].(*model.GameFilter), args["sort"].(*model.GameSortField), args["order"].(*model.SortOrder)), true
 	case "Query.developers":
 		if e.ComplexityRoot.Query.Developers == nil {
 			break
@@ -1216,7 +1417,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.GameReviews(childComplexity, args["id"].(string), args["page"].(*int), args["limit"].(*int)), true
+		return e.ComplexityRoot.Query.GameReviews(childComplexity, args["id"].(string), args["page"].(*int), args["limit"].(*int), args["sort"].(*model.ReviewSortField), args["order"].(*model.SortOrder)), true
 	case "Query.games":
 		if e.ComplexityRoot.Query.Games == nil {
 			break
@@ -1227,7 +1428,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.Games(childComplexity, args["page"].(*int), args["limit"].(*int)), true
+		return e.ComplexityRoot.Query.Games(childComplexity, args["page"].(*int), args["limit"].(*int), args["filter"].(*model.GameFilter), args["sort"].(*model.GameSortField), args["order"].(*model.SortOrder)), true
 	case "Query.genre":
 		if e.ComplexityRoot.Query.Genre == nil {
 			break
@@ -1249,7 +1450,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.GenreGames(childComplexity, args["id"].(string), args["page"].(*int), args["limit"].(*int)), true
+		return e.ComplexityRoot.Query.GenreGames(childComplexity, args["id"].(string), args["page"].(*int), args["limit"].(*int), args["filter"].(*model.GameFilter), args["sort"].(*model.GameSortField), args["order"].(*model.SortOrder)), true
 	case "Query.genres":
 		if e.ComplexityRoot.Query.Genres == nil {
 			break
@@ -1289,7 +1490,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.PlatformGames(childComplexity, args["id"].(string), args["page"].(*int), args["limit"].(*int)), true
+		return e.ComplexityRoot.Query.PlatformGames(childComplexity, args["id"].(string), args["page"].(*int), args["limit"].(*int), args["filter"].(*model.GameFilter), args["sort"].(*model.GameSortField), args["order"].(*model.SortOrder)), true
 	case "Query.platforms":
 		if e.ComplexityRoot.Query.Platforms == nil {
 			break
@@ -1312,6 +1513,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.Publisher(childComplexity, args["id"].(string)), true
+	case "Query.publisherGames":
+		if e.ComplexityRoot.Query.PublisherGames == nil {
+			break
+		}
+
+		args, err := ec.field_Query_publisherGames_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.PublisherGames(childComplexity, args["id"].(string), args["page"].(*int), args["limit"].(*int), args["filter"].(*model.GameFilter), args["sort"].(*model.GameSortField), args["order"].(*model.SortOrder)), true
 	case "Query.publishers":
 		if e.ComplexityRoot.Query.Publishers == nil {
 			break
@@ -1334,6 +1546,28 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.Review(childComplexity, args["id"].(string)), true
+	case "Query.reviews":
+		if e.ComplexityRoot.Query.Reviews == nil {
+			break
+		}
+
+		args, err := ec.field_Query_reviews_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.Reviews(childComplexity, args["filter"].(*model.ReviewFilter), args["page"].(*int), args["limit"].(*int), args["sort"].(*model.ReviewSortField), args["order"].(*model.SortOrder)), true
+	case "Query.search":
+		if e.ComplexityRoot.Query.Search == nil {
+			break
+		}
+
+		args, err := ec.field_Query_search_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.Search(childComplexity, args["query"].(string), args["limit"].(*int)), true
 	case "Query.serviceUser":
 		if e.ComplexityRoot.Query.ServiceUser == nil {
 			break
@@ -1366,7 +1600,20 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.UserReviews(childComplexity, args["id"].(string), args["page"].(*int), args["limit"].(*int)), true
+		return e.ComplexityRoot.Query.UserReviews(childComplexity, args["id"].(string), args["page"].(*int), args["limit"].(*int), args["sort"].(*model.ReviewSortField), args["order"].(*model.SortOrder)), true
+
+	case "RatingBucket.count":
+		if e.ComplexityRoot.RatingBucket.Count == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RatingBucket.Count(childComplexity), true
+	case "RatingBucket.rating":
+		if e.ComplexityRoot.RatingBucket.Rating == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RatingBucket.Rating(childComplexity), true
 
 	case "Review.author":
 		if e.ComplexityRoot.Review.Author == nil {
@@ -1386,6 +1633,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Review.CreatedAt(childComplexity), true
+	case "Review.game":
+		if e.ComplexityRoot.Review.Game == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Review.Game(childComplexity), true
 	case "Review.gameId":
 		if e.ComplexityRoot.Review.GameID == nil {
 			break
@@ -1416,6 +1669,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Review.UserID(childComplexity), true
+	case "Review.viewerVote":
+		if e.ComplexityRoot.Review.ViewerVote == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Review.ViewerVote(childComplexity), true
 	case "Review.voteScore":
 		if e.ComplexityRoot.Review.VoteScore == nil {
 			break
@@ -1441,6 +1700,25 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ReviewAuthor.Username(childComplexity), true
+
+	case "ReviewGameRef.coverUrl":
+		if e.ComplexityRoot.ReviewGameRef.CoverURL == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ReviewGameRef.CoverURL(childComplexity), true
+	case "ReviewGameRef.id":
+		if e.ComplexityRoot.ReviewGameRef.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ReviewGameRef.ID(childComplexity), true
+	case "ReviewGameRef.title":
+		if e.ComplexityRoot.ReviewGameRef.Title == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ReviewGameRef.Title(childComplexity), true
 
 	case "ReviewPage.data":
 		if e.ComplexityRoot.ReviewPage.Data == nil {
@@ -1485,6 +1763,70 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ReviewPage.TotalPages(childComplexity), true
 
+	case "SearchDevelopers.data":
+		if e.ComplexityRoot.SearchDevelopers.Data == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SearchDevelopers.Data(childComplexity), true
+	case "SearchDevelopers.total":
+		if e.ComplexityRoot.SearchDevelopers.Total == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SearchDevelopers.Total(childComplexity), true
+
+	case "SearchGames.data":
+		if e.ComplexityRoot.SearchGames.Data == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SearchGames.Data(childComplexity), true
+	case "SearchGames.total":
+		if e.ComplexityRoot.SearchGames.Total == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SearchGames.Total(childComplexity), true
+
+	case "SearchPublishers.data":
+		if e.ComplexityRoot.SearchPublishers.Data == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SearchPublishers.Data(childComplexity), true
+	case "SearchPublishers.total":
+		if e.ComplexityRoot.SearchPublishers.Total == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SearchPublishers.Total(childComplexity), true
+
+	case "SearchResults.developers":
+		if e.ComplexityRoot.SearchResults.Developers == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SearchResults.Developers(childComplexity), true
+	case "SearchResults.games":
+		if e.ComplexityRoot.SearchResults.Games == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SearchResults.Games(childComplexity), true
+	case "SearchResults.publishers":
+		if e.ComplexityRoot.SearchResults.Publishers == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SearchResults.Publishers(childComplexity), true
+	case "SearchResults.query":
+		if e.ComplexityRoot.SearchResults.Query == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SearchResults.Query(childComplexity), true
+
 	case "ServiceUser.avatarUrl":
 		if e.ComplexityRoot.ServiceUser.AvatarURL == nil {
 			break
@@ -1515,6 +1857,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ServiceUser.ID(childComplexity), true
+	case "ServiceUser.stats":
+		if e.ComplexityRoot.ServiceUser.Stats == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ServiceUser.Stats(childComplexity), true
 	case "ServiceUser.updatedAt":
 		if e.ComplexityRoot.ServiceUser.UpdatedAt == nil {
 			break
@@ -1571,6 +1919,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ServiceUserPage.TotalPages(childComplexity), true
 
+	case "User.avatarUrl":
+		if e.ComplexityRoot.User.AvatarURL == nil {
+			break
+		}
+
+		return e.ComplexityRoot.User.AvatarURL(childComplexity), true
 	case "User.email":
 		if e.ComplexityRoot.User.Email == nil {
 			break
@@ -1589,6 +1943,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.User.Role(childComplexity), true
+	case "User.username":
+		if e.ComplexityRoot.User.Username == nil {
+			break
+		}
+
+		return e.ComplexityRoot.User.Username(childComplexity), true
+
+	case "UserStats.averageRating":
+		if e.ComplexityRoot.UserStats.AverageRating == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UserStats.AverageRating(childComplexity), true
+	case "UserStats.reviewCount":
+		if e.ComplexityRoot.UserStats.ReviewCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UserStats.ReviewCount(childComplexity), true
+	case "UserStats.voteScore":
+		if e.ComplexityRoot.UserStats.VoteScore == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UserStats.VoteScore(childComplexity), true
 
 	}
 	return 0, false
@@ -1605,9 +1984,11 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputCreatePublisherInput,
 		ec.unmarshalInputCreateReviewInput,
 		ec.unmarshalInputCreateServiceUserInput,
+		ec.unmarshalInputGameFilter,
 		ec.unmarshalInputGameGenreAssignmentInput,
 		ec.unmarshalInputGamePlatformAssignmentInput,
 		ec.unmarshalInputLoginInput,
+		ec.unmarshalInputReviewFilter,
 		ec.unmarshalInputSignupInput,
 		ec.unmarshalInputUpdateDeveloperInput,
 		ec.unmarshalInputUpdateGameInput,
@@ -1699,26 +2080,33 @@ var sources = []*ast.Source{
 
 type Query {
   review(id: ID!): Review
-  gameReviews(id: ID!, page: Int = 1, limit: Int = 20): ReviewPage!
-  userReviews(id: ID!, page: Int = 1, limit: Int = 20): ReviewPage!
+  "Latest reviews across all games, optionally narrowed by game and/or author."
+  reviews(filter: ReviewFilter, page: Int = 1, limit: Int = 20, sort: ReviewSortField, order: SortOrder): ReviewPage!
+  gameReviews(id: ID!, page: Int = 1, limit: Int = 20, sort: ReviewSortField, order: SortOrder): ReviewPage!
+  userReviews(id: ID!, page: Int = 1, limit: Int = 20, sort: ReviewSortField, order: SortOrder): ReviewPage!
  platform(id: ID!): Platform
  platforms(page: Int = 1, limit: Int = 20): PlatformPage!
- platformGames(id: ID!, page: Int = 1, limit: Int = 20): GamePage!
+ platformGames(id: ID!, page: Int = 1, limit: Int = 20, filter: GameFilter, sort: GameSortField, order: SortOrder): GamePage!
  genre(id: ID!): Genre
  genres(page: Int = 1, limit: Int = 20): GenrePage!
- genreGames(id: ID!, page: Int = 1, limit: Int = 20): GamePage!
+ genreGames(id: ID!, page: Int = 1, limit: Int = 20, filter: GameFilter, sort: GameSortField, order: SortOrder): GamePage!
   me: User
   game(id: ID!): Game
-  games(page: Int = 1, limit: Int = 20): GamePage!
+  "Filtered, sorted game list. Defaults to newest release first."
+  games(page: Int = 1, limit: Int = 20, filter: GameFilter, sort: GameSortField, order: SortOrder): GamePage!
   developer(id: ID!): Developer
   developers(page: Int = 1, limit: Int = 20): DeveloperPage!
+  developerGames(id: ID!, page: Int = 1, limit: Int = 20, filter: GameFilter, sort: GameSortField, order: SortOrder): GamePage!
   publisher(id: ID!): Publisher
   publishers(page: Int = 1, limit: Int = 20): PublisherPage!
+  publisherGames(id: ID!, page: Int = 1, limit: Int = 20, filter: GameFilter, sort: GameSortField, order: SortOrder): GamePage!
   "Public profile. email is only returned to the user themselves and to admins."
   serviceUser(id: ID!): ServiceUser
   "Admin only."
   serviceUsers(page: Int = 1, limit: Int = 20): ServiceUserPage!
   gameLanguages(gameId: ID!): [GameLanguage!]!
+  "Header quick-search: title/name matches in each group. limit applies per group (1-20)."
+  search(query: String!, limit: Int = 5): SearchResults!
 }
 
 # Catalog mutations (games, developers, publishers, genres, platforms) require role ADMIN.
@@ -1726,6 +2114,10 @@ type Mutation {
   createReview(input: CreateReviewInput!): Review!
   updateReview(id: ID!, input: UpdateReviewInput!): Review!
   deleteReview(id: ID!): Review!
+  "Sets or changes the viewer's vote. Authors cannot vote on their own reviews."
+  voteReview(id: ID!, type: ReviewVoteType!): Review!
+  "Removes the viewer's vote, if any."
+  clearReviewVote(id: ID!): Review!
  createPlatform(input: CreatePlatformInput!): Platform!
  updatePlatform(id: ID!, input: UpdatePlatformInput!): Platform!
  deletePlatform(id: ID!): Platform!
@@ -1762,6 +2154,8 @@ type User {
   id: ID!
   email: String!
   role: Role!
+  username: String!
+  avatarUrl: String
 }
 
 type Game {
@@ -1769,6 +2163,8 @@ type Game {
   title: String!
   releaseDate: String
   description: String
+  "Absolute http(s) URL of the cover image."
+  coverUrl: String
   developerId: ID
   publisherId: ID
   developer: GameCompanyRef
@@ -1778,8 +2174,86 @@ type Game {
   reviewCount: Int!
   "Average of 1-10 ratings; null when the game has no reviews."
   averageRating: Float
+  "Review count for each score from 1 to 10. Meant for detail pages (extra request per game)."
+  ratingDistribution: [RatingBucket!]!
+  "The signed-in viewer's review of this game; null when anonymous or not reviewed yet."
+  viewerReview: Review
+  "Games sharing this game's primary genre (or any of its genres), best rated first. Extra request per game."
+  relatedGames(limit: Int = 6): [Game!]!
   createdAt: String
   updatedAt: String
+}
+
+"Totals across a genre, platform, developer or publisher's games."
+type CatalogStats {
+  gameCount: Int!
+  reviewCount: Int!
+  "Average over all reviews of these games (each review counts once); null without reviews."
+  averageRating: Float
+}
+
+type UserStats {
+  reviewCount: Int!
+  "Average rating this user gives; null without reviews."
+  averageRating: Float
+  "Net votes (LIKE +1, DISLIKE -1) received across the user's reviews."
+  voteScore: Int!
+}
+
+type SearchResults {
+  query: String!
+  games: SearchGames!
+  developers: SearchDevelopers!
+  publishers: SearchPublishers!
+}
+"total counts every match; data holds the first matches (most reviewed games first)."
+type SearchGames {
+  total: Int!
+  data: [Game!]!
+}
+"total counts every match; data is alphabetical."
+type SearchDevelopers {
+  total: Int!
+  data: [Developer!]!
+}
+"total counts every match; data is alphabetical."
+type SearchPublishers {
+  total: Int!
+  data: [Publisher!]!
+}
+
+type RatingBucket {
+  rating: Int!
+  count: Int!
+}
+
+"All fields are optional and combine with AND."
+input GameFilter {
+  "Case-insensitive substring match on the title."
+  query: String
+  genreId: ID
+  platformId: ID
+  developerId: ID
+  publisherId: ID
+  "Inclusive lower bound on releaseDate (YYYY-MM-DD)."
+  releasedFrom: String
+  "Inclusive upper bound on releaseDate (YYYY-MM-DD)."
+  releasedTo: String
+  minReviews: Int
+}
+
+enum GameSortField {
+  RELEASE_DATE
+  TITLE
+  AVERAGE_RATING
+  REVIEW_COUNT
+  CREATED_AT
+}
+
+"When omitted, TITLE sorts ascending and every other field descending."
+enum SortOrder {
+  ASC
+  DESC
 }
 
 type GamePage {
@@ -1797,6 +2271,8 @@ type Developer {
   name: String!
   foundedYear: Int
   bio: String
+  "Extra request per developer; meant for detail pages."
+  stats: CatalogStats!
   createdAt: String
   updatedAt: String
 }
@@ -1816,6 +2292,8 @@ type Publisher {
   name: String!
   foundedYear: Int
   bio: String
+  "Extra request per publisher; meant for detail pages."
+  stats: CatalogStats!
   createdAt: String
   updatedAt: String
 }
@@ -1837,6 +2315,8 @@ type ServiceUser {
   email: String
   bio: String
   avatarUrl: String
+  "Extra request per user; meant for profile pages."
+  stats: UserStats!
   createdAt: String
   updatedAt: String
 }
@@ -1883,6 +2363,8 @@ type GameLanguage {
 input SignupInput {
   email: String!
   password: String!
+  "3-50 letters, digits or underscores."
+  username: String!
 }
 
 input LoginInput {
@@ -1896,6 +2378,8 @@ input CreateGameInput {
   title: String!
   releaseDate: String
   description: String
+  "Absolute http(s) image URL, max 500 characters."
+  coverUrl: String
   developerId: ID
   publisherId: ID
 }
@@ -1908,6 +2392,8 @@ input UpdateGameInput {
   title: String
   releaseDate: String
   description: String
+  "Absolute http(s) image URL, max 500 characters. null clears it."
+  coverUrl: String
   developerId: ID
   publisherId: ID
 }
@@ -1964,6 +2450,8 @@ type Genre {
  id: ID!
  name: String!
  description: String
+ "Extra request per genre; meant for detail pages."
+ stats: CatalogStats!
  createdAt: String
  updatedAt: String
 }
@@ -1994,6 +2482,8 @@ type Platform {
  manufacturer: String
  releaseYear: Int
  platformType: String
+ "Extra request per platform; meant for detail pages."
+ stats: CatalogStats!
  createdAt: String
  updatedAt: String
 }
@@ -2037,14 +2527,37 @@ type ReviewAuthor {
   username: String!
   avatarUrl: String
 }
+type ReviewGameRef {
+  id: ID!
+  title: String!
+  coverUrl: String
+}
+enum ReviewVoteType {
+  LIKE
+  DISLIKE
+}
+"Defaults to CREATED_AT, DESC."
+enum ReviewSortField {
+  CREATED_AT
+  VOTE_SCORE
+  RATING
+}
+input ReviewFilter {
+  gameId: ID
+  userId: ID
+}
 type Review {
   id: ID!
   gameId: ID!
   userId: ID!
   rating: Int!
   content: String
+  "Net score: each LIKE counts +1 and each DISLIKE -1."
   voteScore: Int!
   author: ReviewAuthor!
+  game: ReviewGameRef!
+  "The signed-in viewer's vote; null when anonymous or not voted."
+  viewerVote: ReviewVoteType
   createdAt: String!
   updatedAt: String!
 }
@@ -2084,6 +2597,18 @@ func (ec *executionContext) childFields_AuthPayload(ctx context.Context, field g
 	return nil, fmt.Errorf("no field named %q was found under type AuthPayload", field.Name)
 }
 
+func (ec *executionContext) childFields_CatalogStats(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "gameCount":
+		return ec.fieldContext_CatalogStats_gameCount(ctx, field)
+	case "reviewCount":
+		return ec.fieldContext_CatalogStats_reviewCount(ctx, field)
+	case "averageRating":
+		return ec.fieldContext_CatalogStats_averageRating(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type CatalogStats", field.Name)
+}
+
 func (ec *executionContext) childFields_Developer(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -2094,6 +2619,8 @@ func (ec *executionContext) childFields_Developer(ctx context.Context, field gra
 		return ec.fieldContext_Developer_foundedYear(ctx, field)
 	case "bio":
 		return ec.fieldContext_Developer_bio(ctx, field)
+	case "stats":
+		return ec.fieldContext_Developer_stats(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_Developer_createdAt(ctx, field)
 	case "updatedAt":
@@ -2132,6 +2659,8 @@ func (ec *executionContext) childFields_Game(ctx context.Context, field graphql.
 		return ec.fieldContext_Game_releaseDate(ctx, field)
 	case "description":
 		return ec.fieldContext_Game_description(ctx, field)
+	case "coverUrl":
+		return ec.fieldContext_Game_coverUrl(ctx, field)
 	case "developerId":
 		return ec.fieldContext_Game_developerId(ctx, field)
 	case "publisherId":
@@ -2148,6 +2677,12 @@ func (ec *executionContext) childFields_Game(ctx context.Context, field graphql.
 		return ec.fieldContext_Game_reviewCount(ctx, field)
 	case "averageRating":
 		return ec.fieldContext_Game_averageRating(ctx, field)
+	case "ratingDistribution":
+		return ec.fieldContext_Game_ratingDistribution(ctx, field)
+	case "viewerReview":
+		return ec.fieldContext_Game_viewerReview(ctx, field)
+	case "relatedGames":
+		return ec.fieldContext_Game_relatedGames(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_Game_createdAt(ctx, field)
 	case "updatedAt":
@@ -2232,6 +2767,8 @@ func (ec *executionContext) childFields_Genre(ctx context.Context, field graphql
 		return ec.fieldContext_Genre_name(ctx, field)
 	case "description":
 		return ec.fieldContext_Genre_description(ctx, field)
+	case "stats":
+		return ec.fieldContext_Genre_stats(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_Genre_createdAt(ctx, field)
 	case "updatedAt":
@@ -2282,6 +2819,8 @@ func (ec *executionContext) childFields_Platform(ctx context.Context, field grap
 		return ec.fieldContext_Platform_releaseYear(ctx, field)
 	case "platformType":
 		return ec.fieldContext_Platform_platformType(ctx, field)
+	case "stats":
+		return ec.fieldContext_Platform_stats(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_Platform_createdAt(ctx, field)
 	case "updatedAt":
@@ -2320,6 +2859,8 @@ func (ec *executionContext) childFields_Publisher(ctx context.Context, field gra
 		return ec.fieldContext_Publisher_foundedYear(ctx, field)
 	case "bio":
 		return ec.fieldContext_Publisher_bio(ctx, field)
+	case "stats":
+		return ec.fieldContext_Publisher_stats(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_Publisher_createdAt(ctx, field)
 	case "updatedAt":
@@ -2348,6 +2889,16 @@ func (ec *executionContext) childFields_PublisherPage(ctx context.Context, field
 	return nil, fmt.Errorf("no field named %q was found under type PublisherPage", field.Name)
 }
 
+func (ec *executionContext) childFields_RatingBucket(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "rating":
+		return ec.fieldContext_RatingBucket_rating(ctx, field)
+	case "count":
+		return ec.fieldContext_RatingBucket_count(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type RatingBucket", field.Name)
+}
+
 func (ec *executionContext) childFields_Review(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -2364,6 +2915,10 @@ func (ec *executionContext) childFields_Review(ctx context.Context, field graphq
 		return ec.fieldContext_Review_voteScore(ctx, field)
 	case "author":
 		return ec.fieldContext_Review_author(ctx, field)
+	case "game":
+		return ec.fieldContext_Review_game(ctx, field)
+	case "viewerVote":
+		return ec.fieldContext_Review_viewerVote(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_Review_createdAt(ctx, field)
 	case "updatedAt":
@@ -2382,6 +2937,18 @@ func (ec *executionContext) childFields_ReviewAuthor(ctx context.Context, field 
 		return ec.fieldContext_ReviewAuthor_avatarUrl(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ReviewAuthor", field.Name)
+}
+
+func (ec *executionContext) childFields_ReviewGameRef(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_ReviewGameRef_id(ctx, field)
+	case "title":
+		return ec.fieldContext_ReviewGameRef_title(ctx, field)
+	case "coverUrl":
+		return ec.fieldContext_ReviewGameRef_coverUrl(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ReviewGameRef", field.Name)
 }
 
 func (ec *executionContext) childFields_ReviewPage(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -2404,6 +2971,50 @@ func (ec *executionContext) childFields_ReviewPage(ctx context.Context, field gr
 	return nil, fmt.Errorf("no field named %q was found under type ReviewPage", field.Name)
 }
 
+func (ec *executionContext) childFields_SearchDevelopers(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "total":
+		return ec.fieldContext_SearchDevelopers_total(ctx, field)
+	case "data":
+		return ec.fieldContext_SearchDevelopers_data(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type SearchDevelopers", field.Name)
+}
+
+func (ec *executionContext) childFields_SearchGames(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "total":
+		return ec.fieldContext_SearchGames_total(ctx, field)
+	case "data":
+		return ec.fieldContext_SearchGames_data(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type SearchGames", field.Name)
+}
+
+func (ec *executionContext) childFields_SearchPublishers(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "total":
+		return ec.fieldContext_SearchPublishers_total(ctx, field)
+	case "data":
+		return ec.fieldContext_SearchPublishers_data(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type SearchPublishers", field.Name)
+}
+
+func (ec *executionContext) childFields_SearchResults(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "query":
+		return ec.fieldContext_SearchResults_query(ctx, field)
+	case "games":
+		return ec.fieldContext_SearchResults_games(ctx, field)
+	case "developers":
+		return ec.fieldContext_SearchResults_developers(ctx, field)
+	case "publishers":
+		return ec.fieldContext_SearchResults_publishers(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type SearchResults", field.Name)
+}
+
 func (ec *executionContext) childFields_ServiceUser(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -2416,6 +3027,8 @@ func (ec *executionContext) childFields_ServiceUser(ctx context.Context, field g
 		return ec.fieldContext_ServiceUser_bio(ctx, field)
 	case "avatarUrl":
 		return ec.fieldContext_ServiceUser_avatarUrl(ctx, field)
+	case "stats":
+		return ec.fieldContext_ServiceUser_stats(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_ServiceUser_createdAt(ctx, field)
 	case "updatedAt":
@@ -2452,8 +3065,24 @@ func (ec *executionContext) childFields_User(ctx context.Context, field graphql.
 		return ec.fieldContext_User_email(ctx, field)
 	case "role":
 		return ec.fieldContext_User_role(ctx, field)
+	case "username":
+		return ec.fieldContext_User_username(ctx, field)
+	case "avatarUrl":
+		return ec.fieldContext_User_avatarUrl(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type User", field.Name)
+}
+
+func (ec *executionContext) childFields_UserStats(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "reviewCount":
+		return ec.fieldContext_UserStats_reviewCount(ctx, field)
+	case "averageRating":
+		return ec.fieldContext_UserStats_averageRating(ctx, field)
+	case "voteScore":
+		return ec.fieldContext_UserStats_voteScore(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type UserStats", field.Name)
 }
 
 func (ec *executionContext) childFields___Directive(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -2571,6 +3200,34 @@ func (ec *executionContext) childFields___Type(ctx context.Context, field graphq
 // endregion ************************** internal!.gotpl ***************************
 
 // region    ***************************** args.gotpl *****************************
+
+func (ec *executionContext) field_Game_relatedGames_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_clearReviewVote_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
 
 func (ec *executionContext) field_Mutation_createDeveloper_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
@@ -2972,6 +3629,28 @@ func (ec *executionContext) field_Mutation_updateServiceUser_args(ctx context.Co
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_voteReview_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "type",
+		func(ctx context.Context, v any) (model.ReviewVoteType, error) {
+			return ec.unmarshalNReviewVoteType2gameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewVoteType(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["type"] = arg1
+	return args, nil
+}
+
 func (ec *executionContext) field_Query___type_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -2983,6 +3662,60 @@ func (ec *executionContext) field_Query___type_args(ctx context.Context, rawArgs
 		return nil, err
 	}
 	args["name"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_developerGames_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "page",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["page"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "filter",
+		func(ctx context.Context, v any) (*model.GameFilter, error) {
+			return ec.unmarshalOGameFilter2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGameFilter(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["filter"] = arg3
+	arg4, err := graphql.ProcessArgField(ctx, rawArgs, "sort",
+		func(ctx context.Context, v any) (*model.GameSortField, error) {
+			return ec.unmarshalOGameSortField2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGameSortField(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["sort"] = arg4
+	arg5, err := graphql.ProcessArgField(ctx, rawArgs, "order",
+		func(ctx context.Context, v any) (*model.SortOrder, error) {
+			return ec.unmarshalOSortOrder2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSortOrder(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["order"] = arg5
 	return args, nil
 }
 
@@ -3063,6 +3796,22 @@ func (ec *executionContext) field_Query_gameReviews_args(ctx context.Context, ra
 		return nil, err
 	}
 	args["limit"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "sort",
+		func(ctx context.Context, v any) (*model.ReviewSortField, error) {
+			return ec.unmarshalOReviewSortField2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewSortField(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["sort"] = arg3
+	arg4, err := graphql.ProcessArgField(ctx, rawArgs, "order",
+		func(ctx context.Context, v any) (*model.SortOrder, error) {
+			return ec.unmarshalOSortOrder2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSortOrder(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["order"] = arg4
 	return args, nil
 }
 
@@ -3099,6 +3848,30 @@ func (ec *executionContext) field_Query_games_args(ctx context.Context, rawArgs 
 		return nil, err
 	}
 	args["limit"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "filter",
+		func(ctx context.Context, v any) (*model.GameFilter, error) {
+			return ec.unmarshalOGameFilter2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGameFilter(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["filter"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "sort",
+		func(ctx context.Context, v any) (*model.GameSortField, error) {
+			return ec.unmarshalOGameSortField2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGameSortField(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["sort"] = arg3
+	arg4, err := graphql.ProcessArgField(ctx, rawArgs, "order",
+		func(ctx context.Context, v any) (*model.SortOrder, error) {
+			return ec.unmarshalOSortOrder2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSortOrder(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["order"] = arg4
 	return args, nil
 }
 
@@ -3129,6 +3902,30 @@ func (ec *executionContext) field_Query_genreGames_args(ctx context.Context, raw
 		return nil, err
 	}
 	args["limit"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "filter",
+		func(ctx context.Context, v any) (*model.GameFilter, error) {
+			return ec.unmarshalOGameFilter2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGameFilter(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["filter"] = arg3
+	arg4, err := graphql.ProcessArgField(ctx, rawArgs, "sort",
+		func(ctx context.Context, v any) (*model.GameSortField, error) {
+			return ec.unmarshalOGameSortField2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGameSortField(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["sort"] = arg4
+	arg5, err := graphql.ProcessArgField(ctx, rawArgs, "order",
+		func(ctx context.Context, v any) (*model.SortOrder, error) {
+			return ec.unmarshalOSortOrder2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSortOrder(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["order"] = arg5
 	return args, nil
 }
 
@@ -3195,6 +3992,30 @@ func (ec *executionContext) field_Query_platformGames_args(ctx context.Context, 
 		return nil, err
 	}
 	args["limit"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "filter",
+		func(ctx context.Context, v any) (*model.GameFilter, error) {
+			return ec.unmarshalOGameFilter2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGameFilter(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["filter"] = arg3
+	arg4, err := graphql.ProcessArgField(ctx, rawArgs, "sort",
+		func(ctx context.Context, v any) (*model.GameSortField, error) {
+			return ec.unmarshalOGameSortField2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGameSortField(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["sort"] = arg4
+	arg5, err := graphql.ProcessArgField(ctx, rawArgs, "order",
+		func(ctx context.Context, v any) (*model.SortOrder, error) {
+			return ec.unmarshalOSortOrder2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSortOrder(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["order"] = arg5
 	return args, nil
 }
 
@@ -3231,6 +4052,60 @@ func (ec *executionContext) field_Query_platforms_args(ctx context.Context, rawA
 		return nil, err
 	}
 	args["limit"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_publisherGames_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "page",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["page"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "filter",
+		func(ctx context.Context, v any) (*model.GameFilter, error) {
+			return ec.unmarshalOGameFilter2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGameFilter(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["filter"] = arg3
+	arg4, err := graphql.ProcessArgField(ctx, rawArgs, "sort",
+		func(ctx context.Context, v any) (*model.GameSortField, error) {
+			return ec.unmarshalOGameSortField2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGameSortField(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["sort"] = arg4
+	arg5, err := graphql.ProcessArgField(ctx, rawArgs, "order",
+		func(ctx context.Context, v any) (*model.SortOrder, error) {
+			return ec.unmarshalOSortOrder2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSortOrder(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["order"] = arg5
 	return args, nil
 }
 
@@ -3281,6 +4156,74 @@ func (ec *executionContext) field_Query_review_args(ctx context.Context, rawArgs
 		return nil, err
 	}
 	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_reviews_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "filter",
+		func(ctx context.Context, v any) (*model.ReviewFilter, error) {
+			return ec.unmarshalOReviewFilter2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewFilter(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["filter"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "page",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["page"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "sort",
+		func(ctx context.Context, v any) (*model.ReviewSortField, error) {
+			return ec.unmarshalOReviewSortField2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewSortField(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["sort"] = arg3
+	arg4, err := graphql.ProcessArgField(ctx, rawArgs, "order",
+		func(ctx context.Context, v any) (*model.SortOrder, error) {
+			return ec.unmarshalOSortOrder2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSortOrder(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["order"] = arg4
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_search_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "query",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["query"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg1
 	return args, nil
 }
 
@@ -3347,6 +4290,22 @@ func (ec *executionContext) field_Query_userReviews_args(ctx context.Context, ra
 		return nil, err
 	}
 	args["limit"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "sort",
+		func(ctx context.Context, v any) (*model.ReviewSortField, error) {
+			return ec.unmarshalOReviewSortField2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewSortField(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["sort"] = arg3
+	arg4, err := graphql.ProcessArgField(ctx, rawArgs, "order",
+		func(ctx context.Context, v any) (*model.SortOrder, error) {
+			return ec.unmarshalOSortOrder2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSortOrder(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["order"] = arg4
 	return args, nil
 }
 
@@ -3465,6 +4424,75 @@ func (ec *executionContext) fieldContext_AuthPayload_user(_ context.Context, fie
 	return fc, nil
 }
 
+func (ec *executionContext) _CatalogStats_gameCount(ctx context.Context, field graphql.CollectedField, obj *model.CatalogStats) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CatalogStats_gameCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.GameCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CatalogStats_gameCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CatalogStats", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _CatalogStats_reviewCount(ctx context.Context, field graphql.CollectedField, obj *model.CatalogStats) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CatalogStats_reviewCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ReviewCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CatalogStats_reviewCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CatalogStats", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _CatalogStats_averageRating(ctx context.Context, field graphql.CollectedField, obj *model.CatalogStats) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CatalogStats_averageRating(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AverageRating, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *float64) graphql.Marshaler {
+			return ec.marshalOFloat2ᚖfloat64(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_CatalogStats_averageRating(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CatalogStats", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
 func (ec *executionContext) _Developer_id(ctx context.Context, field graphql.CollectedField, obj *model.Developer) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -3555,6 +4583,38 @@ func (ec *executionContext) _Developer_bio(ctx context.Context, field graphql.Co
 }
 func (ec *executionContext) fieldContext_Developer_bio(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Developer", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _Developer_stats(ctx context.Context, field graphql.CollectedField, obj *model.Developer) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Developer_stats(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Developer().Stats(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.CatalogStats) graphql.Marshaler {
+			return ec.marshalNCatalogStats2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐCatalogStats(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Developer_stats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Developer",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CatalogStats(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _Developer_createdAt(ctx context.Context, field graphql.CollectedField, obj *model.Developer) (ret graphql.Marshaler) {
@@ -3865,6 +4925,29 @@ func (ec *executionContext) fieldContext_Game_description(_ context.Context, fie
 	return graphql.NewScalarFieldContext("Game", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
+func (ec *executionContext) _Game_coverUrl(ctx context.Context, field graphql.CollectedField, obj *model.Game) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Game_coverUrl(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CoverURL, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Game_coverUrl(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Game", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
 func (ec *executionContext) _Game_developerId(ctx context.Context, field graphql.CollectedField, obj *model.Game) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -4083,6 +5166,114 @@ func (ec *executionContext) _Game_averageRating(ctx context.Context, field graph
 }
 func (ec *executionContext) fieldContext_Game_averageRating(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Game", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _Game_ratingDistribution(ctx context.Context, field graphql.CollectedField, obj *model.Game) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Game_ratingDistribution(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Game().RatingDistribution(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.RatingBucket) graphql.Marshaler {
+			return ec.marshalNRatingBucket2ᚕᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐRatingBucketᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Game_ratingDistribution(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Game",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_RatingBucket(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Game_viewerReview(ctx context.Context, field graphql.CollectedField, obj *model.Game) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Game_viewerReview(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Game().ViewerReview(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.Review) graphql.Marshaler {
+			return ec.marshalOReview2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReview(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Game_viewerReview(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Game",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Review(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Game_relatedGames(ctx context.Context, field graphql.CollectedField, obj *model.Game) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Game_relatedGames(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Game().RelatedGames(ctx, obj, fc.Args["limit"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.Game) graphql.Marshaler {
+			return ec.marshalNGame2ᚕᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGameᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Game_relatedGames(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Game",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Game(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Game_relatedGames_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _Game_createdAt(ctx context.Context, field graphql.CollectedField, obj *model.Game) (ret graphql.Marshaler) {
@@ -4664,6 +5855,38 @@ func (ec *executionContext) fieldContext_Genre_description(_ context.Context, fi
 	return graphql.NewScalarFieldContext("Genre", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
+func (ec *executionContext) _Genre_stats(ctx context.Context, field graphql.CollectedField, obj *model.Genre) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Genre_stats(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Genre().Stats(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.CatalogStats) graphql.Marshaler {
+			return ec.marshalNCatalogStats2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐCatalogStats(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Genre_stats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Genre",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CatalogStats(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Genre_createdAt(ctx context.Context, field graphql.CollectedField, obj *model.Genre) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -5006,6 +6229,94 @@ func (ec *executionContext) fieldContext_Mutation_deleteReview(ctx context.Conte
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_deleteReview_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_voteReview(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_voteReview(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().VoteReview(ctx, fc.Args["id"].(string), fc.Args["type"].(model.ReviewVoteType))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.Review) graphql.Marshaler {
+			return ec.marshalNReview2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReview(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_voteReview(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Review(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_voteReview_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_clearReviewVote(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_clearReviewVote(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().ClearReviewVote(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.Review) graphql.Marshaler {
+			return ec.marshalNReview2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReview(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_clearReviewVote(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Review(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_clearReviewVote_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -6097,6 +7408,38 @@ func (ec *executionContext) fieldContext_Platform_platformType(_ context.Context
 	return graphql.NewScalarFieldContext("Platform", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
+func (ec *executionContext) _Platform_stats(ctx context.Context, field graphql.CollectedField, obj *model.Platform) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Platform_stats(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Platform().Stats(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.CatalogStats) graphql.Marshaler {
+			return ec.marshalNCatalogStats2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐCatalogStats(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Platform_stats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Platform",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CatalogStats(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Platform_createdAt(ctx context.Context, field graphql.CollectedField, obj *model.Platform) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -6405,6 +7748,38 @@ func (ec *executionContext) fieldContext_Publisher_bio(_ context.Context, field 
 	return graphql.NewScalarFieldContext("Publisher", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
+func (ec *executionContext) _Publisher_stats(ctx context.Context, field graphql.CollectedField, obj *model.Publisher) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Publisher_stats(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Publisher().Stats(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.CatalogStats) graphql.Marshaler {
+			return ec.marshalNCatalogStats2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐCatalogStats(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Publisher_stats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Publisher",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CatalogStats(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Publisher_createdAt(ctx context.Context, field graphql.CollectedField, obj *model.Publisher) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -6665,6 +8040,50 @@ func (ec *executionContext) fieldContext_Query_review(ctx context.Context, field
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_reviews(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_reviews(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().Reviews(ctx, fc.Args["filter"].(*model.ReviewFilter), fc.Args["page"].(*int), fc.Args["limit"].(*int), fc.Args["sort"].(*model.ReviewSortField), fc.Args["order"].(*model.SortOrder))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ReviewPage) graphql.Marshaler {
+			return ec.marshalNReviewPage2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewPage(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_reviews(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ReviewPage(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_reviews_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_gameReviews(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -6675,7 +8094,7 @@ func (ec *executionContext) _Query_gameReviews(ctx context.Context, field graphq
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().GameReviews(ctx, fc.Args["id"].(string), fc.Args["page"].(*int), fc.Args["limit"].(*int))
+			return ec.Resolvers.Query().GameReviews(ctx, fc.Args["id"].(string), fc.Args["page"].(*int), fc.Args["limit"].(*int), fc.Args["sort"].(*model.ReviewSortField), fc.Args["order"].(*model.SortOrder))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.ReviewPage) graphql.Marshaler {
@@ -6719,7 +8138,7 @@ func (ec *executionContext) _Query_userReviews(ctx context.Context, field graphq
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().UserReviews(ctx, fc.Args["id"].(string), fc.Args["page"].(*int), fc.Args["limit"].(*int))
+			return ec.Resolvers.Query().UserReviews(ctx, fc.Args["id"].(string), fc.Args["page"].(*int), fc.Args["limit"].(*int), fc.Args["sort"].(*model.ReviewSortField), fc.Args["order"].(*model.SortOrder))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.ReviewPage) graphql.Marshaler {
@@ -6851,7 +8270,7 @@ func (ec *executionContext) _Query_platformGames(ctx context.Context, field grap
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().PlatformGames(ctx, fc.Args["id"].(string), fc.Args["page"].(*int), fc.Args["limit"].(*int))
+			return ec.Resolvers.Query().PlatformGames(ctx, fc.Args["id"].(string), fc.Args["page"].(*int), fc.Args["limit"].(*int), fc.Args["filter"].(*model.GameFilter), fc.Args["sort"].(*model.GameSortField), fc.Args["order"].(*model.SortOrder))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.GamePage) graphql.Marshaler {
@@ -6983,7 +8402,7 @@ func (ec *executionContext) _Query_genreGames(ctx context.Context, field graphql
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().GenreGames(ctx, fc.Args["id"].(string), fc.Args["page"].(*int), fc.Args["limit"].(*int))
+			return ec.Resolvers.Query().GenreGames(ctx, fc.Args["id"].(string), fc.Args["page"].(*int), fc.Args["limit"].(*int), fc.Args["filter"].(*model.GameFilter), fc.Args["sort"].(*model.GameSortField), fc.Args["order"].(*model.SortOrder))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.GamePage) graphql.Marshaler {
@@ -7103,7 +8522,7 @@ func (ec *executionContext) _Query_games(ctx context.Context, field graphql.Coll
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().Games(ctx, fc.Args["page"].(*int), fc.Args["limit"].(*int))
+			return ec.Resolvers.Query().Games(ctx, fc.Args["page"].(*int), fc.Args["limit"].(*int), fc.Args["filter"].(*model.GameFilter), fc.Args["sort"].(*model.GameSortField), fc.Args["order"].(*model.SortOrder))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.GamePage) graphql.Marshaler {
@@ -7225,6 +8644,50 @@ func (ec *executionContext) fieldContext_Query_developers(ctx context.Context, f
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_developerGames(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_developerGames(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().DeveloperGames(ctx, fc.Args["id"].(string), fc.Args["page"].(*int), fc.Args["limit"].(*int), fc.Args["filter"].(*model.GameFilter), fc.Args["sort"].(*model.GameSortField), fc.Args["order"].(*model.SortOrder))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.GamePage) graphql.Marshaler {
+			return ec.marshalNGamePage2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGamePage(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_developerGames(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_GamePage(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_developerGames_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_publisher(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -7307,6 +8770,50 @@ func (ec *executionContext) fieldContext_Query_publishers(ctx context.Context, f
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Query_publishers_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_publisherGames(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_publisherGames(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().PublisherGames(ctx, fc.Args["id"].(string), fc.Args["page"].(*int), fc.Args["limit"].(*int), fc.Args["filter"].(*model.GameFilter), fc.Args["sort"].(*model.GameSortField), fc.Args["order"].(*model.SortOrder))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.GamePage) graphql.Marshaler {
+			return ec.marshalNGamePage2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGamePage(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_publisherGames(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_GamePage(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_publisherGames_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -7445,6 +8952,50 @@ func (ec *executionContext) fieldContext_Query_gameLanguages(ctx context.Context
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_search(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_search(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().Search(ctx, fc.Args["query"].(string), fc.Args["limit"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SearchResults) graphql.Marshaler {
+			return ec.marshalNSearchResults2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSearchResults(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_search(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SearchResults(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_search_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query___type(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -7519,6 +9070,52 @@ func (ec *executionContext) fieldContext_Query___schema(_ context.Context, field
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _RatingBucket_rating(ctx context.Context, field graphql.CollectedField, obj *model.RatingBucket) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RatingBucket_rating(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Rating, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RatingBucket_rating(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RatingBucket", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _RatingBucket_count(ctx context.Context, field graphql.CollectedField, obj *model.RatingBucket) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RatingBucket_count(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Count, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RatingBucket_count(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RatingBucket", field, false, false, errors.New("field of type Int does not have child fields"))
 }
 
 func (ec *executionContext) _Review_id(ctx context.Context, field graphql.CollectedField, obj *model.Review) (ret graphql.Marshaler) {
@@ -7691,6 +9288,61 @@ func (ec *executionContext) fieldContext_Review_author(_ context.Context, field 
 	return fc, nil
 }
 
+func (ec *executionContext) _Review_game(ctx context.Context, field graphql.CollectedField, obj *model.Review) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Review_game(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Game, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ReviewGameRef) graphql.Marshaler {
+			return ec.marshalNReviewGameRef2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewGameRef(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Review_game(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Review",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ReviewGameRef(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Review_viewerVote(ctx context.Context, field graphql.CollectedField, obj *model.Review) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Review_viewerVote(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ViewerVote, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ReviewVoteType) graphql.Marshaler {
+			return ec.marshalOReviewVoteType2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewVoteType(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Review_viewerVote(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Review", field, false, false, errors.New("field of type ReviewVoteType does not have child fields"))
+}
+
 func (ec *executionContext) _Review_createdAt(ctx context.Context, field graphql.CollectedField, obj *model.Review) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -7804,6 +9456,75 @@ func (ec *executionContext) _ReviewAuthor_avatarUrl(ctx context.Context, field g
 }
 func (ec *executionContext) fieldContext_ReviewAuthor_avatarUrl(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ReviewAuthor", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _ReviewGameRef_id(ctx context.Context, field graphql.CollectedField, obj *model.ReviewGameRef) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ReviewGameRef_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ReviewGameRef_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ReviewGameRef", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _ReviewGameRef_title(ctx context.Context, field graphql.CollectedField, obj *model.ReviewGameRef) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ReviewGameRef_title(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Title, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ReviewGameRef_title(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ReviewGameRef", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _ReviewGameRef_coverUrl(ctx context.Context, field graphql.CollectedField, obj *model.ReviewGameRef) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ReviewGameRef_coverUrl(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CoverURL, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ReviewGameRef_coverUrl(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ReviewGameRef", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
 func (ec *executionContext) _ReviewPage_total(ctx context.Context, field graphql.CollectedField, obj *model.ReviewPage) (ret graphql.Marshaler) {
@@ -7976,6 +9697,290 @@ func (ec *executionContext) fieldContext_ReviewPage_data(_ context.Context, fiel
 	return fc, nil
 }
 
+func (ec *executionContext) _SearchDevelopers_total(ctx context.Context, field graphql.CollectedField, obj *model.SearchDevelopers) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SearchDevelopers_total(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Total, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SearchDevelopers_total(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SearchDevelopers", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _SearchDevelopers_data(ctx context.Context, field graphql.CollectedField, obj *model.SearchDevelopers) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SearchDevelopers_data(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Data, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.Developer) graphql.Marshaler {
+			return ec.marshalNDeveloper2ᚕᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐDeveloperᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SearchDevelopers_data(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SearchDevelopers",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Developer(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SearchGames_total(ctx context.Context, field graphql.CollectedField, obj *model.SearchGames) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SearchGames_total(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Total, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SearchGames_total(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SearchGames", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _SearchGames_data(ctx context.Context, field graphql.CollectedField, obj *model.SearchGames) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SearchGames_data(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Data, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.Game) graphql.Marshaler {
+			return ec.marshalNGame2ᚕᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGameᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SearchGames_data(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SearchGames",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Game(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SearchPublishers_total(ctx context.Context, field graphql.CollectedField, obj *model.SearchPublishers) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SearchPublishers_total(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Total, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SearchPublishers_total(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SearchPublishers", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _SearchPublishers_data(ctx context.Context, field graphql.CollectedField, obj *model.SearchPublishers) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SearchPublishers_data(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Data, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.Publisher) graphql.Marshaler {
+			return ec.marshalNPublisher2ᚕᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐPublisherᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SearchPublishers_data(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SearchPublishers",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Publisher(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SearchResults_query(ctx context.Context, field graphql.CollectedField, obj *model.SearchResults) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SearchResults_query(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Query, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SearchResults_query(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SearchResults", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _SearchResults_games(ctx context.Context, field graphql.CollectedField, obj *model.SearchResults) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SearchResults_games(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Games, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SearchGames) graphql.Marshaler {
+			return ec.marshalNSearchGames2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSearchGames(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SearchResults_games(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SearchResults",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SearchGames(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SearchResults_developers(ctx context.Context, field graphql.CollectedField, obj *model.SearchResults) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SearchResults_developers(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Developers, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SearchDevelopers) graphql.Marshaler {
+			return ec.marshalNSearchDevelopers2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSearchDevelopers(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SearchResults_developers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SearchResults",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SearchDevelopers(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SearchResults_publishers(ctx context.Context, field graphql.CollectedField, obj *model.SearchResults) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SearchResults_publishers(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Publishers, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SearchPublishers) graphql.Marshaler {
+			return ec.marshalNSearchPublishers2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSearchPublishers(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SearchResults_publishers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SearchResults",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SearchPublishers(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _ServiceUser_id(ctx context.Context, field graphql.CollectedField, obj *model.ServiceUser) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -8089,6 +10094,38 @@ func (ec *executionContext) _ServiceUser_avatarUrl(ctx context.Context, field gr
 }
 func (ec *executionContext) fieldContext_ServiceUser_avatarUrl(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ServiceUser", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _ServiceUser_stats(ctx context.Context, field graphql.CollectedField, obj *model.ServiceUser) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ServiceUser_stats(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.ServiceUser().Stats(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.UserStats) graphql.Marshaler {
+			return ec.marshalNUserStats2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐUserStats(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ServiceUser_stats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ServiceUser",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_UserStats(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _ServiceUser_createdAt(ctx context.Context, field graphql.CollectedField, obj *model.ServiceUser) (ret graphql.Marshaler) {
@@ -8374,6 +10411,121 @@ func (ec *executionContext) _User_role(ctx context.Context, field graphql.Collec
 }
 func (ec *executionContext) fieldContext_User_role(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("User", field, false, false, errors.New("field of type Role does not have child fields"))
+}
+
+func (ec *executionContext) _User_username(ctx context.Context, field graphql.CollectedField, obj *model.User) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_User_username(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Username, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_User_username(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("User", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _User_avatarUrl(ctx context.Context, field graphql.CollectedField, obj *model.User) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_User_avatarUrl(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AvatarURL, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_User_avatarUrl(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("User", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _UserStats_reviewCount(ctx context.Context, field graphql.CollectedField, obj *model.UserStats) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UserStats_reviewCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ReviewCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UserStats_reviewCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("UserStats", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _UserStats_averageRating(ctx context.Context, field graphql.CollectedField, obj *model.UserStats) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UserStats_averageRating(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AverageRating, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *float64) graphql.Marshaler {
+			return ec.marshalOFloat2ᚖfloat64(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_UserStats_averageRating(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("UserStats", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _UserStats_voteScore(ctx context.Context, field graphql.CollectedField, obj *model.UserStats) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UserStats_voteScore(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.VoteScore, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UserStats_voteScore(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("UserStats", field, false, false, errors.New("field of type Int does not have child fields"))
 }
 
 func (ec *executionContext) ___Directive_name(ctx context.Context, field graphql.CollectedField, obj *introspection.Directive) (ret graphql.Marshaler) {
@@ -9490,7 +11642,7 @@ func (ec *executionContext) unmarshalInputCreateGameInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"genres", "platforms", "title", "releaseDate", "description", "developerId", "publisherId"}
+	fieldsInOrder := [...]string{"genres", "platforms", "title", "releaseDate", "description", "coverUrl", "developerId", "publisherId"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -9532,6 +11684,13 @@ func (ec *executionContext) unmarshalInputCreateGameInput(ctx context.Context, o
 				return it, err
 			}
 			it.Description = data
+		case "coverUrl":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("coverUrl"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.CoverURL = data
 		case "developerId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("developerId"))
 			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
@@ -9785,6 +11944,85 @@ func (ec *executionContext) unmarshalInputCreateServiceUserInput(ctx context.Con
 	return it, nil
 }
 
+func (ec *executionContext) unmarshalInputGameFilter(ctx context.Context, obj any) (model.GameFilter, error) {
+	var it model.GameFilter
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"query", "genreId", "platformId", "developerId", "publisherId", "releasedFrom", "releasedTo", "minReviews"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "query":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("query"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Query = data
+		case "genreId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("genreId"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.GenreID = data
+		case "platformId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("platformId"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.PlatformID = data
+		case "developerId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("developerId"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.DeveloperID = data
+		case "publisherId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("publisherId"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.PublisherID = data
+		case "releasedFrom":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releasedFrom"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ReleasedFrom = data
+		case "releasedTo":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releasedTo"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ReleasedTo = data
+		case "minReviews":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("minReviews"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.MinReviews = data
+		}
+	}
+	return it, nil
+}
+
 func (ec *executionContext) unmarshalInputGameGenreAssignmentInput(ctx context.Context, obj any) (model.GameGenreAssignmentInput, error) {
 	var it model.GameGenreAssignmentInput
 	if obj == nil {
@@ -9900,6 +12138,43 @@ func (ec *executionContext) unmarshalInputLoginInput(ctx context.Context, obj an
 	return it, nil
 }
 
+func (ec *executionContext) unmarshalInputReviewFilter(ctx context.Context, obj any) (model.ReviewFilter, error) {
+	var it model.ReviewFilter
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"gameId", "userId"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "gameId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("gameId"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.GameID = data
+		case "userId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("userId"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.UserID = data
+		}
+	}
+	return it, nil
+}
+
 func (ec *executionContext) unmarshalInputSignupInput(ctx context.Context, obj any) (model.SignupInput, error) {
 	var it model.SignupInput
 	if obj == nil {
@@ -9911,7 +12186,7 @@ func (ec *executionContext) unmarshalInputSignupInput(ctx context.Context, obj a
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"email", "password"}
+	fieldsInOrder := [...]string{"email", "password", "username"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -9932,6 +12207,13 @@ func (ec *executionContext) unmarshalInputSignupInput(ctx context.Context, obj a
 				return it, err
 			}
 			it.Password = data
+		case "username":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("username"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Username = data
 		}
 	}
 	return it, nil
@@ -9992,7 +12274,7 @@ func (ec *executionContext) unmarshalInputUpdateGameInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"genres", "platforms", "title", "releaseDate", "description", "developerId", "publisherId"}
+	fieldsInOrder := [...]string{"genres", "platforms", "title", "releaseDate", "description", "coverUrl", "developerId", "publisherId"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -10034,6 +12316,13 @@ func (ec *executionContext) unmarshalInputUpdateGameInput(ctx context.Context, o
 				return it, err
 			}
 			it.Description = graphql.OmittableOf(data)
+		case "coverUrl":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("coverUrl"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.CoverURL = graphql.OmittableOf(data)
 		case "developerId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("developerId"))
 			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
@@ -10354,6 +12643,54 @@ func (ec *executionContext) _AuthPayload(ctx context.Context, sel ast.SelectionS
 	return out
 }
 
+var catalogStatsImplementors = []string{"CatalogStats"}
+
+func (ec *executionContext) _CatalogStats(ctx context.Context, sel ast.SelectionSet, obj *model.CatalogStats) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, catalogStatsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CatalogStats")
+		case "gameCount":
+			out.Values[i] = ec._CatalogStats_gameCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reviewCount":
+			out.Values[i] = ec._CatalogStats_reviewCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "averageRating":
+			out.Values[i] = ec._CatalogStats_averageRating(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
 var developerImplementors = []string{"Developer"}
 
 func (ec *executionContext) _Developer(ctx context.Context, sel ast.SelectionSet, obj *model.Developer) graphql.Marshaler {
@@ -10369,32 +12706,70 @@ func (ec *executionContext) _Developer(ctx context.Context, sel ast.SelectionSet
 		case "id":
 			out.Values[i] = ec._Developer_id(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "name":
 			out.Values[i] = ec._Developer_name(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "foundedYear":
 			out.Values[i] = ec._Developer_foundedYear(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "bio":
 			out.Values[i] = ec._Developer_bio(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "stats":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Developer_stats(ctx, field, obj)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			if field.IsDeferred() {
+				deferredFieldSet.AddField(field)
+				fieldIndex := len(deferredFieldSet.Values) - 1
+				deferredFieldSet.Concurrently(fieldIndex, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, deferredFieldSet)
+				})
+
+				for _, deferrable := range field.Deferrables {
+					view, ok := deferLabelToView[deferrable.Label]
+					if !ok {
+						view = deferredFieldSet.NewView()
+						deferLabelToView[deferrable.Label] = view
+					}
+					view.AddIndices(fieldIndex)
+				}
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
 		case "createdAt":
 			out.Values[i] = ec._Developer_createdAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "updatedAt":
 			out.Values[i] = ec._Developer_updatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -10500,72 +12875,191 @@ func (ec *executionContext) _Game(ctx context.Context, sel ast.SelectionSet, obj
 		case "id":
 			out.Values[i] = ec._Game_id(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "title":
 			out.Values[i] = ec._Game_title(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "releaseDate":
 			out.Values[i] = ec._Game_releaseDate(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "description":
 			out.Values[i] = ec._Game_description(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "coverUrl":
+			out.Values[i] = ec._Game_coverUrl(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "developerId":
 			out.Values[i] = ec._Game_developerId(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "publisherId":
 			out.Values[i] = ec._Game_publisherId(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "developer":
 			out.Values[i] = ec._Game_developer(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "publisher":
 			out.Values[i] = ec._Game_publisher(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "genres":
 			out.Values[i] = ec._Game_genres(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "platforms":
 			out.Values[i] = ec._Game_platforms(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "reviewCount":
 			out.Values[i] = ec._Game_reviewCount(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "averageRating":
 			out.Values[i] = ec._Game_averageRating(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "ratingDistribution":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Game_ratingDistribution(ctx, field, obj)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			if field.IsDeferred() {
+				deferredFieldSet.AddField(field)
+				fieldIndex := len(deferredFieldSet.Values) - 1
+				deferredFieldSet.Concurrently(fieldIndex, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, deferredFieldSet)
+				})
+
+				for _, deferrable := range field.Deferrables {
+					view, ok := deferLabelToView[deferrable.Label]
+					if !ok {
+						view = deferredFieldSet.NewView()
+						deferLabelToView[deferrable.Label] = view
+					}
+					view.AddIndices(fieldIndex)
+				}
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+		case "viewerReview":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Game_viewerReview(ctx, field, obj)
+				if res == graphql.RequiredNull {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			if field.IsDeferred() {
+				deferredFieldSet.AddField(field)
+				fieldIndex := len(deferredFieldSet.Values) - 1
+				deferredFieldSet.Concurrently(fieldIndex, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, deferredFieldSet)
+				})
+
+				for _, deferrable := range field.Deferrables {
+					view, ok := deferLabelToView[deferrable.Label]
+					if !ok {
+						view = deferredFieldSet.NewView()
+						deferLabelToView[deferrable.Label] = view
+					}
+					view.AddIndices(fieldIndex)
+				}
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+		case "relatedGames":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Game_relatedGames(ctx, field, obj)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			if field.IsDeferred() {
+				deferredFieldSet.AddField(field)
+				fieldIndex := len(deferredFieldSet.Values) - 1
+				deferredFieldSet.Concurrently(fieldIndex, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, deferredFieldSet)
+				})
+
+				for _, deferrable := range field.Deferrables {
+					view, ok := deferLabelToView[deferrable.Label]
+					if !ok {
+						view = deferredFieldSet.NewView()
+						deferLabelToView[deferrable.Label] = view
+					}
+					view.AddIndices(fieldIndex)
+				}
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
 		case "createdAt":
 			out.Values[i] = ec._Game_createdAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "updatedAt":
 			out.Values[i] = ec._Game_updatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -10863,27 +13357,65 @@ func (ec *executionContext) _Genre(ctx context.Context, sel ast.SelectionSet, ob
 		case "id":
 			out.Values[i] = ec._Genre_id(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "name":
 			out.Values[i] = ec._Genre_name(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "description":
 			out.Values[i] = ec._Genre_description(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "stats":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Genre_stats(ctx, field, obj)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			if field.IsDeferred() {
+				deferredFieldSet.AddField(field)
+				fieldIndex := len(deferredFieldSet.Values) - 1
+				deferredFieldSet.Concurrently(fieldIndex, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, deferredFieldSet)
+				})
+
+				for _, deferrable := range field.Deferrables {
+					view, ok := deferLabelToView[deferrable.Label]
+					if !ok {
+						view = deferredFieldSet.NewView()
+						deferLabelToView[deferrable.Label] = view
+					}
+					view.AddIndices(fieldIndex)
+				}
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
 		case "createdAt":
 			out.Values[i] = ec._Genre_createdAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "updatedAt":
 			out.Values[i] = ec._Genre_updatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -11011,6 +13543,20 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "deleteReview":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_deleteReview(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "voteReview":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_voteReview(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "clearReviewVote":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_clearReviewVote(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -11241,37 +13787,75 @@ func (ec *executionContext) _Platform(ctx context.Context, sel ast.SelectionSet,
 		case "id":
 			out.Values[i] = ec._Platform_id(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "name":
 			out.Values[i] = ec._Platform_name(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "manufacturer":
 			out.Values[i] = ec._Platform_manufacturer(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "releaseYear":
 			out.Values[i] = ec._Platform_releaseYear(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "platformType":
 			out.Values[i] = ec._Platform_platformType(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "stats":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Platform_stats(ctx, field, obj)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			if field.IsDeferred() {
+				deferredFieldSet.AddField(field)
+				fieldIndex := len(deferredFieldSet.Values) - 1
+				deferredFieldSet.Concurrently(fieldIndex, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, deferredFieldSet)
+				})
+
+				for _, deferrable := range field.Deferrables {
+					view, ok := deferLabelToView[deferrable.Label]
+					if !ok {
+						view = deferredFieldSet.NewView()
+						deferLabelToView[deferrable.Label] = view
+					}
+					view.AddIndices(fieldIndex)
+				}
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
 		case "createdAt":
 			out.Values[i] = ec._Platform_createdAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "updatedAt":
 			out.Values[i] = ec._Platform_updatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -11377,32 +13961,70 @@ func (ec *executionContext) _Publisher(ctx context.Context, sel ast.SelectionSet
 		case "id":
 			out.Values[i] = ec._Publisher_id(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "name":
 			out.Values[i] = ec._Publisher_name(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "foundedYear":
 			out.Values[i] = ec._Publisher_foundedYear(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "bio":
 			out.Values[i] = ec._Publisher_bio(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "stats":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Publisher_stats(ctx, field, obj)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			if field.IsDeferred() {
+				deferredFieldSet.AddField(field)
+				fieldIndex := len(deferredFieldSet.Values) - 1
+				deferredFieldSet.Concurrently(fieldIndex, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, deferredFieldSet)
+				})
+
+				for _, deferrable := range field.Deferrables {
+					view, ok := deferLabelToView[deferrable.Label]
+					if !ok {
+						view = deferredFieldSet.NewView()
+						deferLabelToView[deferrable.Label] = view
+					}
+					view.AddIndices(fieldIndex)
+				}
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
 		case "createdAt":
 			out.Values[i] = ec._Publisher_createdAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "updatedAt":
 			out.Values[i] = ec._Publisher_updatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -11524,6 +14146,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				}()
 				res = ec._Query_review(ctx, field)
 				if res == graphql.RequiredNull {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "reviews":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_reviews(ctx, field)
+				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
 				return res
@@ -11821,6 +14465,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "developerGames":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_developerGames(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "publisher":
 			field := field
 
@@ -11853,6 +14519,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 					}
 				}()
 				res = ec._Query_publishers(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "publisherGames":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_publisherGames(ctx, field)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -11931,6 +14619,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "search":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_search(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "__type":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Query___type(ctx, field)
@@ -11944,6 +14654,49 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			})
 			if out.Values[i] == graphql.RequiredNull {
 				atomic.AddUint32(&out.Invalids, 1)
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var ratingBucketImplementors = []string{"RatingBucket"}
+
+func (ec *executionContext) _RatingBucket(ctx context.Context, sel ast.SelectionSet, obj *model.RatingBucket) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, ratingBucketImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RatingBucket")
+		case "rating":
+			out.Values[i] = ec._RatingBucket_rating(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "count":
+			out.Values[i] = ec._RatingBucket_count(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -12013,6 +14766,16 @@ func (ec *executionContext) _Review(ctx context.Context, sel ast.SelectionSet, o
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "game":
+			out.Values[i] = ec._Review_game(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "viewerVote":
+			out.Values[i] = ec._Review_viewerVote(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		case "createdAt":
 			out.Values[i] = ec._Review_createdAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -12068,6 +14831,54 @@ func (ec *executionContext) _ReviewAuthor(ctx context.Context, sel ast.Selection
 			}
 		case "avatarUrl":
 			out.Values[i] = ec._ReviewAuthor_avatarUrl(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var reviewGameRefImplementors = []string{"ReviewGameRef"}
+
+func (ec *executionContext) _ReviewGameRef(ctx context.Context, sel ast.SelectionSet, obj *model.ReviewGameRef) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, reviewGameRefImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ReviewGameRef")
+		case "id":
+			out.Values[i] = ec._ReviewGameRef_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "title":
+			out.Values[i] = ec._ReviewGameRef_title(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "coverUrl":
+			out.Values[i] = ec._ReviewGameRef_coverUrl(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
@@ -12160,6 +14971,188 @@ func (ec *executionContext) _ReviewPage(ctx context.Context, sel ast.SelectionSe
 	return out
 }
 
+var searchDevelopersImplementors = []string{"SearchDevelopers"}
+
+func (ec *executionContext) _SearchDevelopers(ctx context.Context, sel ast.SelectionSet, obj *model.SearchDevelopers) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, searchDevelopersImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SearchDevelopers")
+		case "total":
+			out.Values[i] = ec._SearchDevelopers_total(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "data":
+			out.Values[i] = ec._SearchDevelopers_data(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var searchGamesImplementors = []string{"SearchGames"}
+
+func (ec *executionContext) _SearchGames(ctx context.Context, sel ast.SelectionSet, obj *model.SearchGames) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, searchGamesImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SearchGames")
+		case "total":
+			out.Values[i] = ec._SearchGames_total(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "data":
+			out.Values[i] = ec._SearchGames_data(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var searchPublishersImplementors = []string{"SearchPublishers"}
+
+func (ec *executionContext) _SearchPublishers(ctx context.Context, sel ast.SelectionSet, obj *model.SearchPublishers) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, searchPublishersImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SearchPublishers")
+		case "total":
+			out.Values[i] = ec._SearchPublishers_total(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "data":
+			out.Values[i] = ec._SearchPublishers_data(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var searchResultsImplementors = []string{"SearchResults"}
+
+func (ec *executionContext) _SearchResults(ctx context.Context, sel ast.SelectionSet, obj *model.SearchResults) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, searchResultsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SearchResults")
+		case "query":
+			out.Values[i] = ec._SearchResults_query(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "games":
+			out.Values[i] = ec._SearchResults_games(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "developers":
+			out.Values[i] = ec._SearchResults_developers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "publishers":
+			out.Values[i] = ec._SearchResults_publishers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
 var serviceUserImplementors = []string{"ServiceUser"}
 
 func (ec *executionContext) _ServiceUser(ctx context.Context, sel ast.SelectionSet, obj *model.ServiceUser) graphql.Marshaler {
@@ -12175,37 +15168,75 @@ func (ec *executionContext) _ServiceUser(ctx context.Context, sel ast.SelectionS
 		case "id":
 			out.Values[i] = ec._ServiceUser_id(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "username":
 			out.Values[i] = ec._ServiceUser_username(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "email":
 			out.Values[i] = ec._ServiceUser_email(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "bio":
 			out.Values[i] = ec._ServiceUser_bio(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "avatarUrl":
 			out.Values[i] = ec._ServiceUser_avatarUrl(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "stats":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._ServiceUser_stats(ctx, field, obj)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			if field.IsDeferred() {
+				deferredFieldSet.AddField(field)
+				fieldIndex := len(deferredFieldSet.Values) - 1
+				deferredFieldSet.Concurrently(fieldIndex, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, deferredFieldSet)
+				})
+
+				for _, deferrable := range field.Deferrables {
+					view, ok := deferLabelToView[deferrable.Label]
+					if !ok {
+						view = deferredFieldSet.NewView()
+						deferLabelToView[deferrable.Label] = view
+					}
+					view.AddIndices(fieldIndex)
+				}
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
 		case "createdAt":
 			out.Values[i] = ec._ServiceUser_createdAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "updatedAt":
 			out.Values[i] = ec._ServiceUser_updatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -12320,6 +15351,64 @@ func (ec *executionContext) _User(ctx context.Context, sel ast.SelectionSet, obj
 			}
 		case "role":
 			out.Values[i] = ec._User_role(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "username":
+			out.Values[i] = ec._User_username(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "avatarUrl":
+			out.Values[i] = ec._User_avatarUrl(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var userStatsImplementors = []string{"UserStats"}
+
+func (ec *executionContext) _UserStats(ctx context.Context, sel ast.SelectionSet, obj *model.UserStats) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, userStatsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("UserStats")
+		case "reviewCount":
+			out.Values[i] = ec._UserStats_reviewCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "averageRating":
+			out.Values[i] = ec._UserStats_averageRating(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "voteScore":
+			out.Values[i] = ec._UserStats_voteScore(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -12762,6 +15851,16 @@ func (ec *executionContext) marshalNBoolean2bool(ctx context.Context, sel ast.Se
 	return res
 }
 
+func (ec *executionContext) marshalNCatalogStats2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐCatalogStats(ctx context.Context, sel ast.SelectionSet, v *model.CatalogStats) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._CatalogStats(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNCreateDeveloperInput2gameᚑrateᚑgatewayᚋgraphᚋmodelᚐCreateDeveloperInput(ctx context.Context, v any) (model.CreateDeveloperInput, error) {
 	res, err := ec.unmarshalInputCreateDeveloperInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -13112,6 +16211,32 @@ func (ec *executionContext) marshalNPublisherPage2ᚖgameᚑrateᚑgatewayᚋgra
 	return ec._PublisherPage(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNRatingBucket2ᚕᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐRatingBucketᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.RatingBucket) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNRatingBucket2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐRatingBucket(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNRatingBucket2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐRatingBucket(ctx context.Context, sel ast.SelectionSet, v *model.RatingBucket) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._RatingBucket(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNReview2ᚕᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.Review) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -13148,6 +16273,16 @@ func (ec *executionContext) marshalNReviewAuthor2ᚖgameᚑrateᚑgatewayᚋgrap
 	return ec._ReviewAuthor(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNReviewGameRef2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewGameRef(ctx context.Context, sel ast.SelectionSet, v *model.ReviewGameRef) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._ReviewGameRef(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNReviewPage2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewPage(ctx context.Context, sel ast.SelectionSet, v *model.ReviewPage) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
@@ -13156,6 +16291,16 @@ func (ec *executionContext) marshalNReviewPage2ᚖgameᚑrateᚑgatewayᚋgraph�
 		return graphql.Null
 	}
 	return ec._ReviewPage(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNReviewVoteType2gameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewVoteType(ctx context.Context, v any) (model.ReviewVoteType, error) {
+	var res model.ReviewVoteType
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNReviewVoteType2gameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewVoteType(ctx context.Context, sel ast.SelectionSet, v model.ReviewVoteType) graphql.Marshaler {
+	return v
 }
 
 func (ec *executionContext) unmarshalNRole2gameᚑrateᚑgatewayᚋgraphᚋmodelᚐRole(ctx context.Context, v any) (model.Role, error) {
@@ -13173,6 +16318,46 @@ func (ec *executionContext) marshalNRole2gameᚑrateᚑgatewayᚋgraphᚋmodel�
 		}
 	}
 	return res
+}
+
+func (ec *executionContext) marshalNSearchDevelopers2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSearchDevelopers(ctx context.Context, sel ast.SelectionSet, v *model.SearchDevelopers) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._SearchDevelopers(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNSearchGames2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSearchGames(ctx context.Context, sel ast.SelectionSet, v *model.SearchGames) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._SearchGames(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNSearchPublishers2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSearchPublishers(ctx context.Context, sel ast.SelectionSet, v *model.SearchPublishers) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._SearchPublishers(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNSearchResults2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSearchResults(ctx context.Context, sel ast.SelectionSet, v *model.SearchResults) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._SearchResults(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNServiceUser2ᚕᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐServiceUserᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ServiceUser) graphql.Marshaler {
@@ -13280,6 +16465,16 @@ func (ec *executionContext) marshalNUser2ᚖgameᚑrateᚑgatewayᚋgraphᚋmode
 		return graphql.Null
 	}
 	return ec._User(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNUserStats2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐUserStats(ctx context.Context, sel ast.SelectionSet, v *model.UserStats) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._UserStats(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalN__Directive2githubᚗcomᚋ99designsᚋgqlgenᚋgraphqlᚋintrospectionᚐDirective(ctx context.Context, sel ast.SelectionSet, v introspection.Directive) graphql.Marshaler {
@@ -13490,6 +16685,14 @@ func (ec *executionContext) marshalOGameCompanyRef2ᚖgameᚑrateᚑgatewayᚋgr
 	return ec._GameCompanyRef(ctx, sel, v)
 }
 
+func (ec *executionContext) unmarshalOGameFilter2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGameFilter(ctx context.Context, v any) (*model.GameFilter, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputGameFilter(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
 func (ec *executionContext) unmarshalOGameGenreAssignmentInput2ᚕᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGameGenreAssignmentInputᚄ(ctx context.Context, v any) ([]*model.GameGenreAssignmentInput, error) {
 	if v == nil {
 		return nil, nil
@@ -13522,6 +16725,22 @@ func (ec *executionContext) unmarshalOGamePlatformAssignmentInput2ᚕᚖgameᚑr
 		}
 	}
 	return res, nil
+}
+
+func (ec *executionContext) unmarshalOGameSortField2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGameSortField(ctx context.Context, v any) (*model.GameSortField, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.GameSortField)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOGameSortField2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGameSortField(ctx context.Context, sel ast.SelectionSet, v *model.GameSortField) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
 }
 
 func (ec *executionContext) marshalOGenre2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐGenre(ctx context.Context, sel ast.SelectionSet, v *model.Genre) graphql.Marshaler {
@@ -13588,11 +16807,67 @@ func (ec *executionContext) marshalOReview2ᚖgameᚑrateᚑgatewayᚋgraphᚋmo
 	return ec._Review(ctx, sel, v)
 }
 
+func (ec *executionContext) unmarshalOReviewFilter2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewFilter(ctx context.Context, v any) (*model.ReviewFilter, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputReviewFilter(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalOReviewSortField2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewSortField(ctx context.Context, v any) (*model.ReviewSortField, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.ReviewSortField)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOReviewSortField2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewSortField(ctx context.Context, sel ast.SelectionSet, v *model.ReviewSortField) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
+}
+
+func (ec *executionContext) unmarshalOReviewVoteType2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewVoteType(ctx context.Context, v any) (*model.ReviewVoteType, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.ReviewVoteType)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOReviewVoteType2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐReviewVoteType(ctx context.Context, sel ast.SelectionSet, v *model.ReviewVoteType) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
+}
+
 func (ec *executionContext) marshalOServiceUser2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐServiceUser(ctx context.Context, sel ast.SelectionSet, v *model.ServiceUser) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}
 	return ec._ServiceUser(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalOSortOrder2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSortOrder(ctx context.Context, v any) (*model.SortOrder, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.SortOrder)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOSortOrder2ᚖgameᚑrateᚑgatewayᚋgraphᚋmodelᚐSortOrder(ctx context.Context, sel ast.SelectionSet, v *model.SortOrder) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
 }
 
 func (ec *executionContext) unmarshalOString2ᚖstring(ctx context.Context, v any) (*string, error) {

@@ -63,6 +63,7 @@ type Game struct {
 	Title         string            `json:"title"`
 	ReleaseDate   *string           `json:"release_date"`
 	Description   *string           `json:"description"`
+	CoverURL      *string           `json:"cover_url"`
 	DeveloperID   *JSONID           `json:"developer_id"`
 	PublisherID   *JSONID           `json:"publisher_id"`
 	Developer     *CompanyRef       `json:"developer"`
@@ -156,6 +157,7 @@ type CreateGameInput struct {
 	Title       string                         `json:"title"`
 	ReleaseDate *string                        `json:"release_date,omitempty"`
 	Description *string                        `json:"description,omitempty"`
+	CoverURL    *string                        `json:"cover_url,omitempty"`
 	DeveloperID *int64                         `json:"developer_id,omitempty"`
 	PublisherID *int64                         `json:"publisher_id,omitempty"`
 }
@@ -210,13 +212,6 @@ func (c *Client) GameByID(ctx context.Context, id string) (Game, error) {
 	var game Game
 	err := c.gameService.Do(ctx, "GET", "/games/"+url.PathEscape(id), nil, nil, &game)
 	return game, err
-}
-
-func (c *Client) Games(ctx context.Context, page, limit int) (GamePage, error) {
-	path := fmt.Sprintf("/games?page=%d&limit=%d", page, limit)
-	var games GamePage
-	err := c.gameService.Do(ctx, "GET", path, nil, nil, &games)
-	return games, err
 }
 
 func (c *Client) CreateGame(ctx context.Context, identity Identity, input CreateGameInput) (Game, error) {
@@ -392,12 +387,6 @@ func (c *Client) DeleteGenre(ctx context.Context, identity Identity, id string) 
 	return genre, err
 }
 
-func (c *Client) GenreGames(ctx context.Context, id string, page, limit int) (GamePage, error) {
-	var games GamePage
-	err := c.gameService.Do(ctx, "GET", fmt.Sprintf("/genres/%s/games?page=%d&limit=%d", url.PathEscape(id), page, limit), nil, nil, &games)
-	return games, err
-}
-
 type Platform struct {
 	ID           JSONID  `json:"id"`
 	Name         string  `json:"name"`
@@ -439,12 +428,6 @@ func (c *Client) DeletePlatform(ctx context.Context, identity Identity, id strin
 	var platform Platform
 	err := c.gameService.Do(ctx, "DELETE", "/platforms/"+url.PathEscape(id), toServiceIdentity(identity), nil, &platform)
 	return platform, err
-}
-
-func (c *Client) PlatformGames(ctx context.Context, id string, page, limit int) (GamePage, error) {
-	var games GamePage
-	err := c.gameService.Do(ctx, "GET", fmt.Sprintf("/platforms/%s/games?page=%d&limit=%d", url.PathEscape(id), page, limit), nil, nil, &games)
-	return games, err
 }
 
 type GameGenreAssignmentInput struct {

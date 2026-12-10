@@ -77,9 +77,11 @@ func viewerIdentity(viewer *middleware.Viewer) nest.Identity {
 
 func userFromAuth(user auth.User) *model.User {
 	return &model.User{
-		ID:    user.ID,
-		Email: user.Email,
-		Role:  model.Role(user.Role),
+		ID:        user.ID,
+		Email:     user.Email,
+		Role:      model.Role(user.Role),
+		Username:  user.Username,
+		AvatarURL: user.AvatarURL,
 	}
 }
 
@@ -113,6 +115,7 @@ func gameFromNest(game nest.Game) *model.Game {
 		Title:         game.Title,
 		ReleaseDate:   game.ReleaseDate,
 		Description:   game.Description,
+		CoverURL:      game.CoverURL,
 		DeveloperID:   jsonIDPtr(game.DeveloperID),
 		PublisherID:   jsonIDPtr(game.PublisherID),
 		Developer:     companyRefFromNest(game.Developer),
@@ -335,6 +338,9 @@ func updateGamePayload(input model.UpdateGameInput) (nest.UpdateGameInput, error
 	if input.Description.IsSet() {
 		payload["description"] = input.Description.Value()
 	}
+	if input.CoverURL.IsSet() {
+		payload["cover_url"] = input.CoverURL.Value()
+	}
 	for _, relation := range []struct {
 		field, key string
 		value      graphql.Omittable[*string]
@@ -394,7 +400,19 @@ func validateRating(rating int) error {
 	return nil
 }
 func reviewFromNest(review nest.Review) *model.Review {
-	return &model.Review{ID: review.ID.String(), GameID: review.GameID.String(), UserID: review.UserID.String(), Rating: review.Rating, Content: review.Content, VoteScore: review.VoteScore, Author: &model.ReviewAuthor{ID: review.Author.ID.String(), Username: review.Author.Username, AvatarURL: review.Author.AvatarURL}, CreatedAt: review.CreatedAt, UpdatedAt: review.UpdatedAt}
+	game := &model.ReviewGameRef{ID: review.GameID.String()}
+	if review.Game != nil {
+		game.Title = review.Game.Title
+		game.CoverURL = review.Game.CoverURL
+	}
+	var viewerVote *model.ReviewVoteType
+	if review.ViewerVote != nil {
+		vote := model.ReviewVoteType(*review.ViewerVote)
+		if vote.IsValid() {
+			viewerVote = &vote
+		}
+	}
+	return &model.Review{ID: review.ID.String(), GameID: review.GameID.String(), UserID: review.UserID.String(), Rating: review.Rating, Content: review.Content, VoteScore: review.VoteScore, Author: &model.ReviewAuthor{ID: review.Author.ID.String(), Username: review.Author.Username, AvatarURL: review.Author.AvatarURL}, Game: game, ViewerVote: viewerVote, CreatedAt: review.CreatedAt, UpdatedAt: review.UpdatedAt}
 }
 func reviewPageFromNest(page nest.ReviewPage) *model.ReviewPage {
 	data := make([]*model.Review, 0, len(page.Data))
